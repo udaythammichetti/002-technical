@@ -8,13 +8,15 @@ This is a research tool. It is not a forecast and not investment advice.
 
 | Desk | What it shows |
 | --- | --- |
-| **Volume** | Price move confirmed by relative volume, CMF, MFI, OBV, A/D, and VPT |
-| **Technical** | RSI, MACD, SMA 20/50, EMA 20, plus optional oscillators |
+| **Volume** | Price move confirmed by relative volume, VolZ, Force, EMV, CMF, MFI, OBV, A/D, and related flow studies |
+| **Technical** | Selectable signals — RSI, MACD, PPO, SMA 20/50, SMA 50/200, EMA 20, Stochastic, ADX, Aroon, %B, ROC, CCI, Williams %R |
 | **Lab** | Donchian breakouts, coils, and accumulation bases |
-| **Chart** | Support/resistance, trend, gaps, patterns, Fibonacci, and candles |
-| **Candles** | Last 3, 5, and 7 daily, weekly, and monthly candles as bull, bear, or neutral |
+| **Chart** | Support/resistance, trend, gaps, patterns, Fibonacci, and candles on ChartSchool-style read windows |
+| **Candles** | Last 3 / 5 / 7 daily, weekly, and monthly candles as Bull / Bear / Flat, plus turn and lean filters |
 
-### Tabs (naming)
+Boards render as dense scan tables (full-width rows). Hit **Refresh** to scan — nothing auto-runs on boot. Each desk keeps its own board cache until **Refresh** or **Clear all**.
+
+### Tabs
 
 | Desk | Tabs |
 | --- | --- |
@@ -22,11 +24,13 @@ This is a research tool. It is not a forecast and not investment advice.
 | Technical | Map · Bullish · Bearish |
 | Lab | Map · Bullish · Coil · Breakout |
 | Chart | Map · Bullish · Bearish · Breakout · S/R · Fib |
-| Candles | Map · Bullish · Bearish · Aligned |
+| Candles | Map · Bullish · Bearish · Aligned · Turn↑ · Turn↓ · 2D↑ · Day↑ · Week↑ · Month↑ |
 
-Convention: Title Case labels; overview is **Map**; bias tabs are full **Bullish** / **Bearish**; Lab uses **Coil** (not Consolidating).
+Convention: Title Case labels; overview tab is **Map**; bias tabs are **Bullish** / **Bearish**; Lab uses **Coil**.
 
-**Book** (toolbar) picks the scan universe. Groups:
+### Book
+
+Toolbar **Book** picks the scan universe:
 
 | Group | Books |
 | --- | --- |
@@ -35,11 +39,14 @@ Convention: Title Case labels; overview is **Map**; bias tabs are full **Bullish
 | BSE | Group A · Group B |
 | Exchange | NSE All · BSE All |
 
-Volume, Technical, and Lab timeframes: **15m · 1H · 4H · 1D · 1W · 1M · 3M · 6M · 1Y · 5Y · Max**. Chart uses daily depth **6M–10Y**, swing **2Y·W / 5Y·W**, and long **5Y·M / 10Y·W**.
+### Timeframes
 
-**Common Search** opens a combined dossier (Volume · Technical · Lab · Chart) with **Day** (1-day window) and **Long** (5-year daily). The **NSE · BSE volume** table shows the last 15 sessions (Total, Avg50, Δ Tot/NSE/BSE, RVOL, Mix, Spike, Delivery).
+- **Volume · Technical · Lab · Candles:** Intraday **15m · 1H · 4H**, Swing **1D · 1W · 1M**, Long **3M · 6M · 1Y · 5Y**, then **Max**. Candles ignore the timeframe chips (fixed 3/5/7 D·W·M windows).
+- **Chart:** Daily **6M · 1Y · 2Y · 3Y · 4Y · 5Y · 10Y**, Swing **2Y·W · 5Y·W**, Long **5Y·M · 10Y·W**.
 
-Each desk keeps its own board cache until you hit **Refresh** or **Clear all**.
+### Common Search
+
+Top-bar search opens a combined dossier (Volume · Technical · Lab · Chart) with **Day** (1-day window) and **Long** (5-year daily). The **NSE · BSE volume** table shows the last 15 sessions (Total, Avg50, Δ Tot/NSE/BSE, RVOL, Mix, Spike, Delivery).
 
 ## Data sources
 
@@ -104,7 +111,7 @@ requirements.txt
 data/
   universe_dim.json       # cached books
 web/                      # React + Vite UI (source)
-  src/components/         # desks, Book toolbar, CombinedDossier, …
+  src/components/         # desks, Book toolbar, ScanTable, CombinedDossier, …
 static/                   # legacy fallback UI
 ```
 
@@ -118,6 +125,7 @@ static/                   # legacy fallback UI
 | `GET /api/sci-board` | Lab board |
 | `GET /api/chart-board` | Chart board |
 | `GET /api/candle-board` | Candles board |
+| `GET /api/scan-progress` | Live Refresh progress (`?job=`) |
 | `GET /api/volume` | Single-symbol volume study |
 | `GET /api/symbol-dossier` | Combined search dossier (incl. NSE/BSE volume KPIs) |
 | `GET /api/search?q=` | Symbol search |
