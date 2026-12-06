@@ -142,15 +142,15 @@ export default function TopBar() {
               typeof window !== 'undefined' &&
               !window.confirm(
                 cacheCount
-                  ? `Clear all ${cacheCount} dashboard caches on this machine (and server)?`
-                  : 'Clear all dashboard caches (machine + server)?',
+                  ? `Clear all ${cacheCount} dashboard caches on this machine (and server)?\n\nWatchlist is kept — only Remove / Delete list clears it.`
+                  : 'Clear all dashboard caches (machine + server)?\n\nWatchlist is kept — only Remove / Delete list clears it.',
               )
             ) {
               return
             }
             clearAllCache()
           }}
-          title="Clear every dashboard cache (Volume · Technical · Lab · Chart · Candles)"
+          title="Clear dashboard caches only (Volume · Technical · Lab · Chart · Candles). Watchlist is never cleared."
         >
           Clear all caches
           {cacheCount > 0 ? <span className="cache-count">{cacheCount}</span> : null}

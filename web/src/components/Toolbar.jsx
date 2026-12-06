@@ -1,6 +1,31 @@
 import { useState } from 'react'
 import { BOOK_GROUPS, TECH_CORE_IDS, TECH_INDICATORS, tfGroupsForDesk } from '../constants'
 import { useDesk } from '../store'
+import { fetchMcaps } from '../api'
+import { downloadCsv, filterRows } from '../utils'
+import { colsForDesk } from './ScanTable'
+
+function boardCell(row, key, desk) {
+  if (desk === 'candle' && /^[dwm]\d+$/.test(key)) {
+    const bias = row[key]
+    if (!bias) return ''
+    const word = bias === 'bull' ? 'Bull' : bias === 'bear' ? 'Bear' : 'Flat'
+    const size = Number(key.slice(1))
+    const count = bias === 'bear' ? row[`${key}_down`] : row[`${key}_up`]
+    const net = row[`${key}_net`]
+    const body = count != null && size ? `${word} (${count}/${size})` : word
+    return net != null ? `${body} ${net}%` : body
+  }
+  if (key === 'turn_score') {
+    const n = Number(row.turn_score)
+    if (!n) return ''
+    return (n > 0 ? '↑' : '↓') + Math.abs(n)
+  }
+  const value = row[key]
+  if (value == null || typeof value === 'object') return ''
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No'
+  return value
+}
 
 function bookOptions(universes) {
   const list = (universes || []).filter((u) => u.id !== 'live' && u.id !== 'all')
@@ -41,10 +66,13 @@ export default function Toolbar() {
   const boardsByDesk = useDesk((s) => s.boardsByDesk)
   const backToScan = useDesk((s) => s.backToScan)
   const mode = useDesk((s) => s.mode)
+  const tab = useDesk((s) => s.tab)
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState(techIndicators)
+  const [saving, setSaving] = useState(false)
 
-  const hideTf = desk === 'candle'
+  const hideTf = desk === 'candle' || desk === 'watchlist'
+  const hideScan = desk === 'watchlist'
   const tfGroups = tfGroupsForDesk(desk)
   const cached = boardsByDesk?.[desk]
   const selectionStale =
@@ -60,6 +88,32 @@ export default function Toolbar() {
     !hideTf && boardTf && String(boardTf).toLowerCase() === String(tf).toLowerCase()
       ? String(boardTf).toLowerCase()
       : String(tf || '1d').toLowerCase()
+  async function downloadBoard() {
+    const rows = filterRows(board?.rows || [], desk, tab)
+    if (!rows.length || saving) return
+    setSaving(true)
+    let mcaps = {}
+    try {
+      const data = await fetchMcaps(rows)
+      mcaps = data?.mcaps || {}
+    } catch {
+      mcaps = {}
+    }
+    try {
+      const cols = colsForDesk(desk, board?.tf_meta).filter((col) => col.key !== 'spark' && col.key !== 'heat')
+      const headers = ['Name', 'MCAP Cr', ...cols.map((col) => col.label)]
+      const records = rows.map((row) => {
+        const symbol = String(row.nse || '').toUpperCase()
+        return [row.name || '', mcaps[symbol] ?? '', ...cols.map((col) => boardCell(row, col.key, desk))]
+      })
+      const day = new Date().toISOString().slice(0, 10)
+      const book = String(board?.universe || universe || 'book').replace(/[^\w.-]+/g, '-')
+      downloadCsv(`${desk}-${book}-${day}.csv`, headers, records)
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
     <div className="chrome-bar">
       {!hideTf && tfGroups.length > 0 && (
@@ -154,6 +208,7 @@ export default function Toolbar() {
             </div>
           </details>
         )}
+        {hideScan ? null : (
         <label
           className="universe-label"
           title="Nifty · Cap · BSE Group A/B · NSE/BSE All · refreshed Monday 07:00 IST"
@@ -181,6 +236,8 @@ export default function Toolbar() {
             ))}
           </select>
         </label>
+        )}
+        {hideScan ? null : (
         <button
           type="button"
           className={
@@ -206,6 +263,18 @@ export default function Toolbar() {
               ? 'Refresh · scan'
               : 'Refresh'}
         </button>
+        )}
+        {hideScan ? null : (
+        <button
+          type="button"
+          className="chip-btn"
+          onClick={downloadBoard}
+          disabled={!board?.rows?.length || loading || boardInFlight || saving}
+          title="Download this view as CSV, with market cap in crore after the name."
+        >
+          {saving ? 'Preparing…' : 'Download'}
+        </button>
+        )}
       </div>
     </div>
   )

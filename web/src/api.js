@@ -1,6 +1,12 @@
 async function getJson(url, opts = {}) {
-  const res = await fetch(url, opts.signal ? { signal: opts.signal } : undefined)
-  const data = await res.json()
+  const res = await fetch(url, opts)
+  const text = await res.text()
+  let data
+  try {
+    data = text ? JSON.parse(text) : {}
+  } catch {
+    throw new Error('Signal Desk is still on an older run. Restart it, then add the stock again.')
+  }
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`)
   return data
 }
@@ -73,4 +79,39 @@ export function fetchDossier({ symbol, scId, tf, exchange, indicators, fresh, si
 
 export function searchSymbols(q, signal) {
   return getJson('/api/search?q=' + encodeURIComponent(q), { signal }).then((d) => d.results || [])
+}
+
+/** Live quote, since-added, and day/week/month/quarter ranges for a saved list. */
+/** Market cap in crore, keyed by symbol. Used by CSV export only. */
+export function fetchMcaps(items, signal) {
+  return getJson('/api/mcap', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      items: (items || []).map((item) => ({
+        nse: item.nse || item.symbol || '',
+        sc_id: item.sc_id || '',
+        exchange: item.exchange || 'NSE',
+      })),
+    }),
+    signal,
+  })
+}
+
+export function fetchWatchlist(items, signal) {
+  return getJson('/api/watchlist', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      items: (items || []).map((item) => ({
+        symbol: item.symbol,
+        name: item.name || '',
+        exchange: item.exchange || 'NSE',
+        sc_id: item.sc_id || '',
+        added_on: item.added_on || '',
+        added_price: item.added_price,
+      })),
+    }),
+    signal,
+  })
 }

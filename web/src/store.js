@@ -1,5 +1,11 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import {
+  clearDeskBoards,
+  deleteDeskBoard,
+  putDeskBoard,
+  readAllDeskBoards,
+} from './boardCache'
 import {
   CHART_DEFAULT_TF,
   DESKS,
@@ -9,6 +15,82 @@ import {
   TIMEFRAMES,
   UNIVERSES,
 } from './constants'
+
+/** Prefs only in localStorage. Boards (incl. NSE/BSE All) live in IndexedDB — see boardCache.js. */
+const PERSIST_KEY = 'signal-desk-react-v6'
+const LEGACY_PERSIST_KEYS = [
+  'signal-desk-react-v5',
+  'signal-desk-react-v4',
+  'signal-desk-react-v3',
+  'signal-desk-react-v2',
+]
+
+function persistBoardSlot(desk, entry) {
+  if (!desk || !entry?.board) return
+  putDeskBoard(desk, entry).catch(() => {
+    /* IndexedDB optional — in-memory board still works until reload */
+  })
+}
+
+function dropPersistedBoardSlot(desk) {
+  if (!desk) return
+  deleteDeskBoard(desk).catch(() => {
+    /* ignore */
+  })
+}
+
+function safeLocalStorage() {
+  return {
+    getItem(name) {
+      try {
+        return localStorage.getItem(name)
+      } catch {
+        return null
+      }
+    },
+    setItem(name, value) {
+      try {
+        localStorage.setItem(name, value)
+        return
+      } catch {
+        /* QuotaExceeded — drop board caches and retry preferences only */
+      }
+      try {
+        const parsed = JSON.parse(value)
+        if (parsed?.state && typeof parsed.state === 'object') {
+          parsed.state.boardsByDesk = {}
+          localStorage.setItem(name, JSON.stringify(parsed))
+        }
+      } catch {
+        try {
+          localStorage.removeItem(name)
+        } catch {
+          /* ignore */
+        }
+      }
+    },
+    removeItem(name) {
+      try {
+        localStorage.removeItem(name)
+      } catch {
+        /* ignore */
+      }
+    },
+  }
+}
+
+function clearLegacyPersistKeys() {
+  if (typeof localStorage === 'undefined') return
+  for (const key of LEGACY_PERSIST_KEYS) {
+    try {
+      localStorage.removeItem(key)
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+clearLegacyPersistKeys()
 
 function deskLabel(id) {
   return (DESKS.find((d) => d.id === id) || {}).label || id
@@ -98,7 +180,20 @@ function clampDeskTab(desk, tab) {
     tech: new Set(['trend', 'bullish', 'bearish']),
     sci: new Set(['trend', 'bullish', 'consolidating', 'breakout']),
     chart: new Set(['trend', 'bullish', 'bearish', 'breakout', 'support']),
-    candle: new Set(['trend', 'bullish', 'bearish', 'aligned', 'turn_up', 'turn_dn', '2d', 'day', 'week', 'month']),
+    candle: new Set([
+      'trend',
+      'bullish',
+      'bearish',
+      'aligned',
+      'turn_up',
+      'turn_dn',
+      '2d',
+      'd2_full',
+      'd3_full',
+      'day',
+      'week',
+      'month',
+    ]),
   }
   const set = allowed[desk] || allowed.volume
   if (set.has(tab)) return tab
@@ -106,6 +201,7 @@ function clampDeskTab(desk, tab) {
 }
 
 const DESK_CACHE_IDS = new Set(['volume', 'tech', 'sci', 'chart', 'candle'])
+const NAV_DESKS = new Set([...DESK_CACHE_IDS, 'watchlist'])
 
 /** One machine-cache slot per dashboard (desk). */
 function readDeskCache(map, desk) {
@@ -117,6 +213,7 @@ function readDeskCache(map, desk) {
 function dropDeskCache(map, desk) {
   const next = { ...(map || {}) }
   delete next[desk]
+  dropPersistedBoardSlot(desk)
   return next
 }
 
@@ -145,7 +242,28 @@ function migrateBoardsByDesk(raw) {
 }
 
 function stashDeskCache(map, desk, entry) {
-  return { ...(map || {}), [desk]: { ...entry, at: Date.now() } }
+  const slot = { ...entry, at: Date.now() }
+  persistBoardSlot(desk, slot)
+  return { ...(map || {}), [desk]: slot }
+}
+
+function boardNeedsMcap(board) {
+  const rows = board?.rows
+  if (!Array.isArray(rows) || !rows.length) return false
+  return rows.some((row) => row && row.mcap == null)
+}
+
+async function withMcaps(board, signal) {
+  if (!boardNeedsMcap(board)) return board
+  const data = await api.fetchMcaps(board.rows, signal)
+  const mcaps = data?.mcaps || {}
+  if (!Object.keys(mcaps).length) return board
+  const rows = board.rows.map((row) => {
+    const sym = String(row?.nse || '').toUpperCase()
+    const mcap = mcaps[sym]
+    return mcap != null ? { ...row, mcap } : row
+  })
+  return { ...board, rows }
 }
 
 export const useDesk = create(
@@ -172,8 +290,10 @@ export const useDesk = create(
       dossierHorizon: 'day',
       sources: null,
       board: null,
-      /** One persisted cache slot per dashboard until Refresh (that desk) or Clear all. */
+      /** One cache slot per dashboard (IndexedDB). Until Refresh (that desk) or Clear all. */
       boardsByDesk: {},
+      /** False until hydrateBoardCaches finishes reading IndexedDB. */
+      boardsHydrated: false,
       data: null,
       /** Combined Volume+Tech+Lab+Chart page from common search. */
       dossier: null,
@@ -187,6 +307,29 @@ export const useDesk = create(
       _progressTimer: null,
 
       setDesk(desk) {
+        if (desk === 'watchlist') {
+          try {
+            get()._boardAbort?.abort()
+          } catch {
+            /* ignore */
+          }
+          if (get()._progressTimer) clearInterval(get()._progressTimer)
+          set({
+            desk,
+            mode: 'scan',
+            query: '',
+            suggestions: [],
+            boardEpoch: get().boardEpoch + 1,
+            error: null,
+            loading: false,
+            boardInFlight: false,
+            _boardAbort: null,
+            _progressTimer: null,
+            scanProgress: null,
+            status: 'Watchlist · saved in this browser',
+          })
+          return
+        }
         const sortKey = desk === 'sci' || desk === 'chart' ? 'rank' : 'score'
         const sortDir = desk === 'sci' || desk === 'chart' ? 'asc' : 'desc'
         const cached = readDeskCache(get().boardsByDesk, desk)
@@ -219,6 +362,7 @@ export const useDesk = create(
             : `Ready · ${deskLabel(desk)} · hit Refresh to scan`,
         })
         if (cached) get()._statusFromBoard(cached.board)
+        get().ensureBoardMcaps()
       },
 
       setTf(tf) {
@@ -380,6 +524,11 @@ export const useDesk = create(
         } catch {
           /* still clear local even if server is down */
         }
+        try {
+          await clearDeskBoards()
+        } catch {
+          /* still clear memory */
+        }
         const n = Object.keys(get().boardsByDesk || {}).length
         try {
           get()._boardAbort?.abort()
@@ -397,9 +546,51 @@ export const useDesk = create(
           boardInFlight: false,
           _boardAbort: null,
           status: n
-            ? `Cleared ${n} dashboard caches · hit Refresh to scan`
-            : 'All dashboard caches cleared · hit Refresh to scan',
+            ? `Cleared ${n} dashboard caches · Watchlist kept · hit Refresh to scan`
+            : 'Dashboard caches cleared · Watchlist kept · hit Refresh to scan',
         })
+      },
+
+      /** Load boards from IndexedDB (all books, including NSE/BSE All) after prefs hydrate. */
+      async hydrateBoardCaches() {
+        let fromIdb = {}
+        try {
+          fromIdb = (await readAllDeskBoards()) || {}
+        } catch {
+          fromIdb = {}
+        }
+        // One-time migrate any small boards still sitting in the old localStorage slot.
+        const legacy = migrateBoardsByDesk(get().boardsByDesk || {})
+        const map = { ...legacy, ...fromIdb }
+        for (const [desk, entry] of Object.entries(legacy)) {
+          if (entry?.board && !fromIdb[desk]) persistBoardSlot(desk, entry)
+        }
+        const desks = migrateBoardsByDesk(map)
+        const desk = get().desk
+        const hit = desk === 'watchlist' ? null : readDeskCache(desks, desk)
+        const patch = {
+          boardsByDesk: desks,
+          boardsHydrated: true,
+        }
+        if (hit?.board) {
+          patch.board = hit.board
+          patch.loading = false
+          if (hit.tf) patch.tf = clampTfForDesk(desk, hit.tf)
+          if (hit.universe) {
+            patch.universe = clampUniverse(hit.universe, get().universes?.length ? get().universes : UNIVERSES)
+          }
+          if (desk === 'tech' && Array.isArray(hit.techIndicators)) {
+            patch.techIndicators = clampTechIndicators(hit.techIndicators)
+          }
+        }
+        set(patch)
+        if (hit?.board) get()._statusFromBoard(hit.board)
+        else if (!get().board) {
+          set({
+            loading: false,
+            status: `Ready · ${deskLabel(desk)} · hit Refresh to scan`,
+          })
+        }
       },
 
       async loadSources(fresh = false) {
@@ -484,7 +675,7 @@ export const useDesk = create(
               : desk === 'chart'
                 ? `Scanning Chart · ${tfLabel}…`
                 : desk === 'candle'
-                  ? 'Scanning Candles · 3/5/7 D W M…'
+                  ? 'Scanning Candles · 3/5/7/12 D W M…'
                   : `Scanning Volume · ${tfLabel}…`
         if (!silent) {
           set({
@@ -545,6 +736,12 @@ export const useDesk = create(
             universe,
             techIndicators: desk === 'tech' ? indicators : undefined,
           })
+          // Await IndexedDB so a quick page reload still restores NSE/BSE All.
+          try {
+            await putDeskBoard(desk, boardsByDesk[desk])
+          } catch {
+            /* memory cache still set */
+          }
           const stillActive = get().boardEpoch === epoch && get().desk === desk
           if (progressTimer) clearInterval(progressTimer)
           if (!stillActive) {
@@ -566,6 +763,8 @@ export const useDesk = create(
           }
           set(patch)
           get()._statusFromBoard(board)
+          // Market cap is a separate lookup — fill after the scan so the board stays fast.
+          get().ensureBoardMcaps({ epoch, desk, signal: abort?.signal })
         } catch (err) {
           if (progressTimer) clearInterval(progressTimer)
           if (err.name === 'AbortError') {
@@ -589,6 +788,32 @@ export const useDesk = create(
             error: err.message,
             status: err.message || 'Model run failed',
           })
+        }
+      },
+
+      async ensureBoardMcaps(opts = {}) {
+        const desk = opts.desk || get().desk
+        // All scan desks (Volume · Technical · Lab · Chart · Candles) — not Watchlist.
+        if (!DESK_CACHE_IDS.has(desk)) return
+        const epoch = opts.epoch != null ? opts.epoch : get().boardEpoch
+        const board = get().board
+        if (!boardNeedsMcap(board)) return
+        if (get().boardEpoch !== epoch || get().desk !== desk) return
+        try {
+          const next = await withMcaps(board, opts.signal)
+          if (get().boardEpoch !== epoch || get().desk !== desk) return
+          if (next === board) return
+          const cached = readDeskCache(get().boardsByDesk, desk)
+          const boardsByDesk = stashDeskCache(get().boardsByDesk, desk, {
+            board: next,
+            tf: cached?.tf || get().tf,
+            universe: cached?.universe || get().universe,
+            techIndicators: desk === 'tech' ? get().techIndicators : cached?.techIndicators,
+          })
+          set({ board: next, boardsByDesk })
+        } catch (err) {
+          if (err?.name === 'AbortError') return
+          /* mcap is optional — leave blanks */
         }
       },
 
@@ -654,7 +879,8 @@ export const useDesk = create(
       },
     }),
     {
-      name: 'signal-desk-react-v5',
+      name: PERSIST_KEY,
+      storage: createJSONStorage(safeLocalStorage),
       partialize: (s) => ({
         desk: s.desk,
         tf: clampTf(s.tf),
@@ -664,10 +890,12 @@ export const useDesk = create(
         sortKey: s.sortKey,
         sortDir: s.sortDir,
         techIndicators: clampTechIndicators(s.techIndicators),
-        boardsByDesk: s.boardsByDesk || {},
+        // Boards (every book, incl. NSE/BSE All) persist in IndexedDB via boardCache.js —
+        // not localStorage (size + progress-tick freezes).
         dossierHorizon: s.dossierHorizon === 'long' ? 'long' : 'day',
       }),
       merge: (persisted, current) => {
+        // Keep legacy LS boards briefly so hydrateBoardCaches can migrate them to IndexedDB.
         const rawCache = persisted?.boardsByDesk || persisted?.boardsByKey || {}
         const next = {
           ...current,
@@ -675,33 +903,22 @@ export const useDesk = create(
           techIndicators: clampTechIndicators(persisted?.techIndicators || current.techIndicators),
           universes: current.universes,
           boardsByDesk: migrateBoardsByDesk(rawCache),
+          boardsHydrated: false,
+          board: null,
         }
         delete next.boardsByKey
         delete next.spurtsDate
         delete next.spurtsArchives
-        if (!DESK_CACHE_IDS.has(next.desk)) {
+        if (!NAV_DESKS.has(next.desk)) {
           next.desk = 'volume'
           next.tab = 'trend'
-          next.board = null
         }
         next.tf = clampTf(next.tf)
         next.universe = clampUniverse(next.universe, next.universes?.length ? next.universes : UNIVERSES)
         if (next.tab === 'chg_up') next.tab = 'bullish'
         if (next.tab === 'chg_down') next.tab = 'bearish'
         next.tab = clampDeskTab(next.desk, next.tab)
-        // Restore this dashboard's single cache slot on boot.
-        const hit = readDeskCache(next.boardsByDesk, next.desk)
-        if (hit) {
-          next.board = hit.board
-          next.loading = false
-          if (hit.tf) next.tf = clampTf(hit.tf)
-          if (hit.universe) {
-            next.universe = clampUniverse(hit.universe, next.universes?.length ? next.universes : UNIVERSES)
-          }
-          if (next.desk === 'tech' && Array.isArray(hit.techIndicators)) {
-            next.techIndicators = clampTechIndicators(hit.techIndicators)
-          }
-        }
+        // Board restore happens in hydrateBoardCaches (IndexedDB) — not here.
         return next
       },
     },

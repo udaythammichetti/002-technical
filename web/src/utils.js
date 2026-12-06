@@ -66,6 +66,15 @@ export function fmtNum(value, digits = 2) {
   })
 }
 
+/** Market cap in ₹ crore (Moneycontrol MKTCAP). */
+export function fmtMcap(value) {
+  if (value == null || !Number.isFinite(Number(value))) return '—'
+  return Number(value).toLocaleString('en-IN', {
+    maximumFractionDigits: 1,
+    minimumFractionDigits: 0,
+  })
+}
+
 export function fmtCompact(value) {
   if (value == null || Number.isNaN(Number(value))) return '—'
   const n = Number(value)
@@ -121,10 +130,14 @@ export function filterRows(rows, desk, tab) {
   } else if (desk === 'candle') {
     if (tab === 'bullish') out = out.filter((r) => r.bias === 'bullish')
     else if (tab === 'bearish') out = out.filter((r) => r.bias === 'bearish')
-    else     if (tab === 'aligned') out = out.filter((r) => Math.abs(r.score || 0) >= 6)
+    else if (tab === 'aligned') out = out.filter((r) => Math.abs(r.score || 0) >= 8)
     else if (tab === 'turn_up') out = out.filter((r) => r.turn === 'bull')
     else if (tab === 'turn_dn') out = out.filter((r) => r.turn === 'bear')
     else if (tab === '2d') out = out.filter((r) => r.d2 === 'bull')
+    else if (tab === 'd2_full')
+      out = out.filter((r) => r.d2 === 'bull' && Number(r.d2_up) === 2)
+    else if (tab === 'd3_full')
+      out = out.filter((r) => r.d3 === 'bull' && Number(r.d3_up) === 3)
     else if (tab === 'day') out = out.filter((r) => r.d_lean === 'bull')
     else if (tab === 'week') out = out.filter((r) => r.w_lean === 'bull')
     else if (tab === 'month') out = out.filter((r) => r.m_lean === 'bull')
@@ -173,4 +186,22 @@ export function sortRowsBy(rows, key, dir, getValue) {
     if (c !== 0) return c
     return String(a.nse || a.date || a.label || '').localeCompare(String(b.nse || b.date || b.label || ''))
   })
+}
+
+function csvCell(value) {
+  const text = value == null ? '' : String(value)
+  if (/[",\n\r]/.test(text)) return `"${text.replace(/"/g, '""')}"`
+  return text
+}
+
+/** Save a table as a CSV file in the browser. */
+export function downloadCsv(filename, headers, records) {
+  const lines = [headers, ...(records || [])].map((row) => row.map(csvCell).join(','))
+  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

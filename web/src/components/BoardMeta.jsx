@@ -37,8 +37,10 @@ export default function BoardMeta() {
     desk === 'chart' && chart?.near_pct != null ? `near≤${chart.near_pct}%` : null,
     desk === 'chart' && chart?.gap_rvol != null ? `gap≥${chart.gap_rvol}×` : null,
     desk === 'chart' && chart?.trend_touches != null ? `trend≥${chart.trend_touches}` : null,
+    desk === 'chart' && board.dashboard?.avg_score != null ? `avg ${board.dashboard.avg_score}` : null,
+    desk === 'chart' && board.dashboard?.high_edge != null ? `${board.dashboard.high_edge} edge` : null,
     desk === 'candle' && board.dashboard?.avg_score != null
-      ? `avg ${(board.dashboard.avg_score > 0 ? '+' : '') + board.dashboard.avg_score}/9`
+      ? `avg ${(board.dashboard.avg_score > 0 ? '+' : '') + board.dashboard.avg_score}/12`
       : null,
     desk === 'candle' && counts.aligned != null ? `${counts.aligned} aligned` : null,
     desk === 'candle' && counts.turn_bull != null ? `${counts.turn_bull} turn↑` : null,

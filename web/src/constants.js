@@ -4,6 +4,7 @@ export const DESKS = [
   { id: 'sci', label: 'Lab', title: 'Lab', blurb: '' },
   { id: 'chart', label: 'Chart', title: 'Chart', blurb: '' },
   { id: 'candle', label: 'Candles', title: 'Candles', blurb: '' },
+  { id: 'watchlist', label: 'Watchlist', title: 'Watchlist', blurb: '' },
 ]
 
 export const TIMEFRAMES = [
@@ -252,6 +253,8 @@ export const TABS = {
     ['turn_up', 'Turn↑'],
     ['turn_dn', 'Turn↓'],
     ['2d', '2D↑'],
+    ['d2_full', 'Bull (2/2)'],
+    ['d3_full', 'Bull (3/3)'],
     ['day', 'Day↑'],
     ['week', 'Week↑'],
     ['month', 'Month↑'],
@@ -292,15 +295,17 @@ export const LEGENDS = {
   candle: [
     ['Turn ↑N/↓N', 'Month weak + days recovering = ↑ · month strong + days rolling over = ↓ · strength 1…3 · not in Score'],
     ['Turn↑ · Turn↓', 'Filter bull / bear turnaround rows'],
-    ['2D', 'Last 2 daily candles · filter 2D↑ · not counted in Score ±N/9'],
-    ['3/5/7', 'Last 3, 5, and 7 candles on each horizon'],
-    ['D · W · M', 'Lean chips · ≥2 of 3 windows Bull/Bear on that horizon · then daily/weekly/monthly columns'],
-    ['Map', 'Nine-window heat · Day · Week · Month · green Bull · red Bear · grey Flat'],
+    ['MCAP Cr', 'Market cap in ₹ crore · loaded after the scan · sortable'],
+    ['2D', 'Last 2 completed daily candles · today joins after the close · filter 2D↑ · not in Score'],
+    ['3/5/7/12', 'Last 3, 5, 7, and 12 candles. Today is included once the cash session has ended'],
+    ['D · W · M', 'Lean chips · ≥3 of 4 windows Bull/Bear on that horizon · then daily/weekly/monthly columns'],
+    ['Map', 'Heat · Day 2/3/5/7/12 · Week 3/5/7/12 · Month 3/5/7/12 · matches columns · green Bull · red Bear · grey Flat'],
     ['2D↑ · Day↑ · Week↑ · Month↑', '2D↑ = last 2 days Bull · Day/Week/Month↑ = that horizon lean is Bull'],
-    ['Bull (2/3)', 'Green cells · (green candles / window). Bull when closed up ≥0.35% with greens ≥ reds'],
-    ['Bear (1/3)', 'Red cells · same count form. Bear when closed down ≥0.35% with reds ≥ greens'],
-    ['Flat', 'Net move inside ±0.35%, or candle colors disagree with the close'],
-    ['Score', 'Bull windows − bear windows as ±N/9. Bias at ±3 · Aligned when |Score| ≥ 6'],
+    ['Bull (2/2) · Bull (3/3)', 'All-green filters · 2D with 2/2 green · 3D with 3/3 green (stricter than 2D↑)'],
+    ['Bull (2/3)', 'Green chip · (green candles / window). Closed up ≥0.35% and at least one green, with greens ≥ reds'],
+    ['Bear (2/3)', 'Red chip · (red candles / window). Closed down ≥0.35% and at least one red, with reds ≥ greens'],
+    ['Flat', 'Net move inside ±0.35%, colors disagree with the close, or no candle voted'],
+    ['Score', 'Bull windows − bear windows as ±N/12. Bias at ±4 · Aligned when |Score| ≥ 8'],
     ['30D', 'Spark of the last 30 daily closes'],
   ],
 }
@@ -310,5 +315,5 @@ export const FOOT = {
   tech: 'Technical · RSI · MACD · SMA · EMA · research only',
   sci: 'Lab · Donchian(20) · RVOL(50 prior) · CMF/OBV(20) · BB+ATR squeeze · research only',
   chart: 'Chart · Daily 6M–10Y · Swing 2Y·W/5Y·W · Long 5Y·M/10Y·W · research only',
-  candle: 'Candles · last 3/5/7 daily, weekly, and monthly · Bull (2/3) · Score ±N/9 · research only',
+  candle: 'Candles · last 3/5/7/12 daily, weekly, and monthly · Bull (greens) · Bear (reds) · Score ±N/12 · research only',
 }

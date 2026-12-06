@@ -7,6 +7,7 @@ import LabDashboard from './LabDashboard'
 import ScrollControls from './ScrollControls'
 import CombinedDossier from './CombinedDossier'
 import ScanTable from './ScanTable'
+import WatchlistBoard from './WatchlistBoard'
 
 export default function Stage() {
   const panelRef = useRef(null)
@@ -30,6 +31,14 @@ export default function Stage() {
         <footer className="foot">
           <p>Combined signal · Volume · Technical · Lab · Chart · research only</p>
         </footer>
+      </main>
+    )
+  }
+
+  if (desk === 'watchlist') {
+    return (
+      <main className="stage">
+        <WatchlistBoard />
       </main>
     )
   }

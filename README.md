@@ -12,7 +12,8 @@ This is a research tool. It is not a forecast and not investment advice.
 | **Technical** | Selectable signals — RSI, MACD, PPO, SMA 20/50, SMA 50/200, EMA 20, Stochastic, ADX, Aroon, %B, ROC, CCI, Williams %R |
 | **Lab** | Donchian breakouts, coils, and accumulation bases |
 | **Chart** | Support/resistance, trend, gaps, patterns, Fibonacci, and candles on ChartSchool-style read windows |
-| **Candles** | Last 3 / 5 / 7 daily, weekly, and monthly candles as Bull / Bear / Flat, plus turn and lean filters |
+| **Candles** | Last 3 / 5 / 7 / 12 daily, weekly, and monthly candles as Bull / Bear / Flat, plus turn and lean filters |
+| **Watchlist** | Named lists in a dropdown, saved in this browser. Since-added, 1-day, and 3-month averages, plus day / week / month / quarter / year / 3-year / 5-year high-low |
 
 Boards render as dense scan tables (full-width rows). Hit **Refresh** to scan — nothing auto-runs on boot. Each desk keeps its own board cache until **Refresh** or **Clear all**.
 
@@ -41,7 +42,7 @@ Toolbar **Book** picks the scan universe:
 
 ### Timeframes
 
-- **Volume · Technical · Lab · Candles:** Intraday **15m · 1H · 4H**, Swing **1D · 1W · 1M**, Long **3M · 6M · 1Y · 5Y**, then **Max**. Candles ignore the timeframe chips (fixed 3/5/7 D·W·M windows).
+- **Volume · Technical · Lab · Candles:** Intraday **15m · 1H · 4H**, Swing **1D · 1W · 1M**, Long **3M · 6M · 1Y · 5Y**, then **Max**. Candles ignore the timeframe chips (fixed 3/5/7/12 D·W·M windows).
 - **Chart:** Daily **6M · 1Y · 2Y · 3Y · 4Y · 5Y · 10Y**, Swing **2Y·W · 5Y·W**, Long **5Y·M · 10Y·W**.
 
 ### Common Search
@@ -129,6 +130,7 @@ static/                   # legacy fallback UI
 | `GET /api/volume` | Single-symbol volume study |
 | `GET /api/symbol-dossier` | Combined search dossier (incl. NSE/BSE volume KPIs) |
 | `GET /api/search?q=` | Symbol search |
+| `POST /api/watchlist` | Quotes and ranges for the saved watchlist |
 | `GET /api/cache/clear` | Clear runtime caches |
 | `GET /api/universe` · `/api/universe/refresh` | Book status / force rebuild |
 

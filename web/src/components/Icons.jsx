@@ -83,6 +83,21 @@ export function CandleIcon() {
   )
 }
 
+export function WatchIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path
+        d="M7 4.5h10a2 2 0 0 1 2 2V20l-7-3.2L5 20V6.5a2 2 0 0 1 2-2z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+      <path d="M9 9.5h6M9 13h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 export function PlayIcon() {
   return (
     <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
@@ -97,4 +112,5 @@ export const DESK_ICONS = {
   sci: LabIcon,
   chart: ChartIcon,
   candle: CandleIcon,
+  watchlist: WatchIcon,
 }

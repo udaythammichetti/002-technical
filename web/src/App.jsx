@@ -8,13 +8,33 @@ import { useDesk } from './store'
 
 export default function App() {
   const loadSources = useDesk((s) => s.loadSources)
+  const desk = useDesk((s) => s.desk)
+  const mode = useDesk((s) => s.mode)
+  const watchHome = desk === 'watchlist' && mode !== 'symbol'
 
   useEffect(() => {
     let cancelled = false
     ;(async () => {
+      // Wait for localStorage prefs before IndexedDB boards (avoids empty-cache race).
+      const persistApi = useDesk.persist
+      if (persistApi?.hasHydrated && !persistApi.hasHydrated()) {
+        await new Promise((resolve) => {
+          const unsub = persistApi.onFinishHydration?.(() => {
+            unsub?.()
+            resolve()
+          })
+          if (persistApi.hasHydrated()) {
+            unsub?.()
+            resolve()
+          }
+        })
+      }
+      if (cancelled) return
       await loadSources(false)
       if (cancelled) return
-      // Restore cached board only — never auto-scan. Refresh starts a run.
+      // Restore boards from IndexedDB (all books, including NSE/BSE All). Never auto-scan.
+      await useDesk.getState().hydrateBoardCaches()
+      if (cancelled) return
       const state = useDesk.getState()
       if (!state.board) {
         useDesk.setState({
@@ -24,6 +44,7 @@ export default function App() {
             : 'Ready · hit Refresh to scan',
         })
       }
+      if (!cancelled) useDesk.getState().ensureBoardMcaps()
     })()
     return () => {
       cancelled = true
@@ -36,9 +57,9 @@ export default function App() {
     <div className="shell">
       <div className="app">
         <TopBar />
-        <Toolbar />
-        <ScanProgress />
-        <DeskGuide />
+        {watchHome ? null : <Toolbar />}
+        {desk === 'watchlist' ? null : <ScanProgress />}
+        {desk === 'watchlist' ? null : <DeskGuide />}
         <Stage />
       </div>
     </div>

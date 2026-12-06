@@ -1,32 +1,45 @@
 import { useMemo } from 'react'
 import { useDesk } from '../store'
-import { displayStock, fmtCompact, fmtNum, fmtVol, sortRowsBy } from '../utils'
+import { displayStock, fmtCompact, fmtMcap, fmtNum, fmtVol, sortRowsBy } from '../utils'
 import Sparkline from './Sparkline'
 import StockLink from './StockLink'
 
-const CANDLE_HEAT_KEYS = ['d3', 'd5', 'd7', 'w3', 'w5', 'w7', 'm3', 'm5', 'm7']
+/** Map heat mirrors the window columns: Day 2/3/5/7/12 · Week 3/5/7/12 · Month 3/5/7/12. */
+const CANDLE_HEAT_DAY = ['d2', 'd3', 'd5', 'd7', 'd12']
+const CANDLE_HEAT_WEEK = ['w3', 'w5', 'w7', 'w12']
+const CANDLE_HEAT_MONTH = ['m3', 'm5', 'm7', 'm12']
+const CANDLE_HEAT_KEYS = [...CANDLE_HEAT_DAY, ...CANDLE_HEAT_WEEK, ...CANDLE_HEAT_MONTH]
+const CANDLE_WINDOW_KEYS = CANDLE_HEAT_KEYS
+
+function candleHeatCell(row, key) {
+  const v = row[key]
+  // Missing windows use heat-na — never class "empty" (page .empty padding blows Map apart).
+  const tone = v === 'bull' ? 'up' : v === 'bear' ? 'down' : v ? 'flat' : 'heat-na'
+  const green = row[`${key}_up`]
+  const red = row[`${key}_down`]
+  const win = Number(String(key).slice(1))
+  const shown = v === 'bear' ? red : green
+  const tip = [
+    key.toUpperCase(),
+    v === 'bull' ? 'Bull' : v === 'bear' ? 'Bear' : v ? 'Flat' : 'no data',
+    shown != null && win
+      ? v === 'bear'
+        ? `${shown}/${win} red`
+        : `${shown}/${win} green`
+      : null,
+    row[`${key}_net`] != null ? `${row[`${key}_net`] >= 0 ? '+' : ''}${row[`${key}_net`]}%` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  return <span key={key} className={'candle-heat-cell ' + tone} title={tip} aria-hidden="true" />
+}
 
 function CandleHeat({ row }) {
-  const cells = CANDLE_HEAT_KEYS.map((key) => {
-    const v = row[key]
-    const tone = v === 'bull' ? 'up' : v === 'bear' ? 'down' : v ? 'flat' : 'empty'
-    const green = row[`${key}_up`]
-    const win = Number(String(key).slice(1))
-    const tip = [
-      key.toUpperCase(),
-      v === 'bull' ? 'Bull' : v === 'bear' ? 'Bear' : v ? 'Flat' : '—',
-      green != null && win ? `${green}/${win} green` : null,
-      row[`${key}_net`] != null ? `${row[`${key}_net`] >= 0 ? '+' : ''}${row[`${key}_net`]}%` : null,
-    ]
-      .filter(Boolean)
-      .join(' · ')
-    return <i key={key} className={'candle-heat-cell ' + tone} title={tip} />
-  })
   return (
     <span className="candle-heat" aria-label="Window map D · W · M">
-      <span className="candle-heat-group">{cells.slice(0, 3)}</span>
-      <span className="candle-heat-group">{cells.slice(3, 6)}</span>
-      <span className="candle-heat-group">{cells.slice(6, 9)}</span>
+      <span className="candle-heat-group">{CANDLE_HEAT_DAY.map((key) => candleHeatCell(row, key))}</span>
+      <span className="candle-heat-group">{CANDLE_HEAT_WEEK.map((key) => candleHeatCell(row, key))}</span>
+      <span className="candle-heat-group">{CANDLE_HEAT_MONTH.map((key) => candleHeatCell(row, key))}</span>
     </span>
   )
 }
@@ -37,8 +50,8 @@ function scoreLabel(score, desk) {
   const body = Number.isInteger(n) ? String(n) : n.toFixed(1)
   // Chart / Lab project 0…100 (mid ~50) — no signed '+' prefix.
   if (desk === 'chart' || desk === 'sci') return body
-  // Candles Net is bull−bear across 9 windows (−9…+9).
-  if (desk === 'candle') return (n > 0 ? '+' : '') + body + '/9'
+  // Candles Score = bull−bear across 12 windows (−12…+12).
+  if (desk === 'candle') return (n > 0 ? '+' : '') + body + '/12'
   return (n > 0 ? '+' : '') + body
 }
 
@@ -82,12 +95,12 @@ function leadChgCols(tfMeta, fallbackTitle) {
   return cols
 }
 
-function colsForDesk(desk, tfMeta) {
+export function colsForDesk(desk, tfMeta) {
   if (desk === 'tech') {
     // Lead fixed · then ChartSchool KPIs by scan usefulness
     const t = tfMeta?.tech
     return [
-      { key: 'nse', label: 'Stock', type: 'text' },
+      { key: 'nse', label: 'Stock', type: 'text', title: 'Symbol · market cap ₹ Cr' },
       ...leadChgCols(tfMeta, 'WTD/MTD/Bar % for this chip'),
       { key: 'score', label: 'Score', type: 'num' },
       { key: 'bias', label: 'Bias', type: 'text' },
@@ -111,7 +124,7 @@ function colsForDesk(desk, tfMeta) {
   if (desk === 'sci') {
     const lab = tfMeta?.lab
     return [
-      { key: 'nse', label: 'Stock', type: 'text' },
+      { key: 'nse', label: 'Stock', type: 'text', title: 'Symbol · market cap ₹ Cr' },
       ...leadChgCols(tfMeta, 'WTD/MTD/Bar % for this chip'),
       { key: 'pattern', label: 'Pattern', type: 'text' },
       { key: 'bull_score', label: 'Bullish', type: 'num' },
@@ -126,19 +139,19 @@ function colsForDesk(desk, tfMeta) {
     ]
   }
   if (desk === 'candle') {
-    const tip = 'Bull / Bear / Flat · (green / window). Hover for net % and red count.'
+    const tip = 'Bull shows green/window · Bear shows red/window. Hover for net % and both counts.'
     const stretch = (key, label, horizon, group) => ({
       key,
       label,
       type: 'text',
-      title: `${label} · last ${label[0]} ${horizon} candles. ${tip}`,
+      title: `${label} · last ${candleWindowSize(key)} ${horizon} candles. ${tip}`,
       horizon: group,
     })
     const lean = (key, label, horizon) => ({
       key,
       label,
       type: 'text',
-      title: `${horizon} lean · ≥2 of 3 windows Bull / Bear on that horizon`,
+      title: `${horizon} lean · ≥3 of 4 windows Bull / Bear on that horizon`,
     })
     return [
       { key: 'nse', label: 'Stock', type: 'text' },
@@ -146,12 +159,18 @@ function colsForDesk(desk, tfMeta) {
       { key: 'spark', label: '30D', type: 'text', title: 'Last 30 daily closes' },
       { key: 'close', label: 'Close', type: 'num', title: 'Last daily close · green if up · red if down' },
       {
+        key: 'mcap',
+        label: 'MCAP Cr',
+        type: 'num',
+        title: 'Market cap in ₹ crore (Moneycontrol)',
+      },
+      {
         key: 'score',
         label: 'Score',
         type: 'num',
-        title: 'Bull windows − bear windows across 3/5/7 × D/W/M (−9…+9). Bullish ≥+3 · bearish ≤−3.',
+        title: 'Bull windows − bear windows across 3/5/7/12 × D/W/M (−12…+12). Bullish ≥+4 · bearish ≤−4.',
       },
-      { key: 'bias', label: 'Bias', type: 'text', title: 'Bullish when Score ≥ +3 · bearish when Score ≤ −3' },
+      { key: 'bias', label: 'Bias', type: 'text', title: 'Bullish when Score ≥ +4 · bearish when Score ≤ −4' },
       {
         key: 'turn_score',
         label: 'Turn',
@@ -166,18 +185,22 @@ function colsForDesk(desk, tfMeta) {
         key: 'heat',
         label: 'Map',
         type: 'text',
-        title: '9-window heat · Day · Week · Month · green = Bull · red = Bear · grey = Flat',
+        title:
+          'Heat · Day 2/3/5/7/12 · Week 3/5/7/12 · Month 3/5/7/12 · green = Bull · red = Bear · grey = Flat · matches the window columns',
       },
       stretch('d2', '2D', 'daily', 'day'),
       stretch('d3', '3D', 'daily', 'day'),
       stretch('d5', '5D', 'daily', 'day'),
       stretch('d7', '7D', 'daily', 'day'),
+      stretch('d12', '12D', 'daily', 'day'),
       stretch('w3', '3W', 'weekly', 'week'),
       stretch('w5', '5W', 'weekly', 'week'),
       stretch('w7', '7W', 'weekly', 'week'),
+      stretch('w12', '12W', 'weekly', 'week'),
       stretch('m3', '3M', 'monthly', 'month'),
       stretch('m5', '5M', 'monthly', 'month'),
       stretch('m7', '7M', 'monthly', 'month'),
+      stretch('m12', '12M', 'monthly', 'month'),
     ]
   }
   if (desk === 'chart') {
@@ -188,7 +211,7 @@ function colsForDesk(desk, tfMeta) {
     const touches = c?.trend_touches
     const near = c?.near_pct
     return [
-      { key: 'nse', label: 'Stock', type: 'text', title: 'Symbol' },
+      { key: 'nse', label: 'Stock', type: 'text', title: 'Symbol · market cap ₹ Cr' },
       ...leadChgCols(tfMeta, 'WTD % on weekly · MTD % on monthly'),
       { key: 'close', label: 'Close', type: 'num', title: 'Last close — read Sup, Res, Demand, and Supply against this price' },
       {
@@ -313,7 +336,7 @@ function colsForDesk(desk, tfMeta) {
   // Priority: fixed lead · then score-weighted volume KPIs · raw volume last
   const vol = tfMeta?.volume
   return [
-    { key: 'nse', label: 'Stock', type: 'text' },
+    { key: 'nse', label: 'Stock', type: 'text', title: 'Symbol · market cap ₹ Cr' },
     ...leadChgCols(tfMeta, 'WTD % on weekly · MTD % on monthly'),
     { key: 'score', label: 'Score', type: 'num' },
     { key: 'bias', label: 'Bias', type: 'text' },
@@ -412,18 +435,7 @@ function sortValue(row, key, desk) {
   if (key === 'spark' && desk === 'candle') {
     return row.today_chg ?? row.change_pct
   }
-  if (
-    key === 'd2' ||
-    key === 'd3' ||
-    key === 'd5' ||
-    key === 'd7' ||
-    key === 'w3' ||
-    key === 'w5' ||
-    key === 'w7' ||
-    key === 'm3' ||
-    key === 'm5' ||
-    key === 'm7'
-  ) {
+  if (CANDLE_WINDOW_KEYS.includes(key)) {
     const v = row[key]
     if (v === 'bull') return 1
     if (v === 'bear') return -1
@@ -445,7 +457,24 @@ function sortValue(row, key, desk) {
 
 function cellSpec(row, key, desk) {
   if (key === 'nse') {
-    return { node: <StockLink row={row} short showName={false} />, tdClass: 'stock-cell' }
+    // Market cap sits next to the ticker on every scan desk except Candles
+    // (Candles keeps its own MCAP Cr column).
+    const showMcap = desk !== 'candle'
+    const mcapNode =
+      showMcap ? (
+        <span className="stock-mcap" title="Market cap · ₹ crore">
+          {row.mcap != null && Number.isFinite(Number(row.mcap)) ? fmtMcap(row.mcap) : '—'}
+        </span>
+      ) : null
+    return {
+      node: (
+        <span className="stock-with-mcap">
+          <StockLink row={row} short showName={false} />
+          {mcapNode}
+        </span>
+      ),
+      tdClass: 'stock-cell',
+    }
   }
 
   if (key === 'today_chg' || key === 'change_pct') {
@@ -467,7 +496,7 @@ function cellSpec(row, key, desk) {
       // Projected 0…100 — green ≥60 / red ≤40 (not signed ±).
       tone = n == null ? '' : n >= 60 ? 'up' : n <= 40 ? 'down' : 'neutral'
     } else if (desk === 'candle') {
-      tone = n == null ? '' : n >= 3 ? 'up' : n <= -3 ? 'down' : 'neutral'
+      tone = n == null ? '' : n >= 4 ? 'up' : n <= -4 ? 'down' : 'neutral'
     } else if (n == null) {
       tone = ''
     } else if (n > 0 || row.bias === 'bullish') {
@@ -487,7 +516,7 @@ function cellSpec(row, key, desk) {
       : skip
         ? `skip ${row.skipped.join(',')}`
         : desk === 'candle'
-          ? `Score = bull windows − bear windows · ${row.windows != null ? row.windows + '/9 filled' : '9 windows'} · Bias from ±3`
+          ? `Score = bull windows − bear windows · ${row.windows != null ? row.windows + '/12 filled' : '12 windows'} · Bias from ±4`
           : desk === 'chart' && Array.isArray(row.edges) && row.edges.length
             ? row.edges.join(' · ')
             : undefined
@@ -1170,18 +1199,7 @@ function cellSpec(row, key, desk) {
     }
   }
 
-  if (
-    key === 'd2' ||
-    key === 'd3' ||
-    key === 'd5' ||
-    key === 'd7' ||
-    key === 'w3' ||
-    key === 'w5' ||
-    key === 'w7' ||
-    key === 'm3' ||
-    key === 'm5' ||
-    key === 'm7'
-  ) {
+  if (CANDLE_WINDOW_KEYS.includes(key)) {
     const v = row[key]
     if (v == null) return { node: '—', tdClass: '' }
     const word = v === 'bull' ? 'Bull' : v === 'bear' ? 'Bear' : 'Flat'
@@ -1191,8 +1209,10 @@ function cellSpec(row, key, desk) {
     const downN = row[`${key}_down`]
     const win = candleWindowSize(key)
     const green = upN != null ? Number(upN) : null
+    const red = downN != null ? Number(downN) : null
+    const shown = v === 'bear' ? red : green
     const label =
-      green != null && win != null ? `${word} (${green}/${win})` : word
+      shown != null && win != null ? `${word} (${shown}/${win})` : word
     const tip = [
       net != null ? `close ${net >= 0 ? '+' : ''}${Number(net).toFixed(2)}%` : null,
       green != null ? `${green} green` : null,
@@ -1218,6 +1238,16 @@ function cellSpec(row, key, desk) {
     return {
       node: <span className={tone ? `metric-chip ${tone}` : undefined}>{fmtNum(row.close)}</span>,
       tdClass: tone,
+    }
+  }
+
+  if (key === 'mcap') {
+    if (row.mcap == null || !Number.isFinite(Number(row.mcap))) {
+      return { node: '—', tdClass: 'num' }
+    }
+    return {
+      node: <span title="Market cap · ₹ crore">{fmtMcap(row.mcap)}</span>,
+      tdClass: 'num',
     }
   }
 
@@ -1293,7 +1323,7 @@ export default function ScanTable({ rows }) {
               const horizon =
                 c.horizon === 'day' ? ' horizon-day' : c.horizon === 'week' ? ' horizon-week' : c.horizon === 'month' ? ' horizon-month' : ''
               const start =
-                c.key === 'd3' || c.key === 'w3' || c.key === 'm3' || c.key === 'heat' ? ' horizon-start' : ''
+                c.key === 'd2' || c.key === 'w3' || c.key === 'm3' || c.key === 'heat' ? ' horizon-start' : ''
               return (
                 <th
                   key={c.key}
@@ -1336,7 +1366,8 @@ export default function ScanTable({ rows }) {
                         : c.horizon === 'month'
                           ? 'horizon-month'
                           : ''
-                  const start = c.key === 'd3' || c.key === 'w3' || c.key === 'm3' || c.key === 'heat' ? 'horizon-start' : ''
+                  const start =
+                    c.key === 'd2' || c.key === 'w3' || c.key === 'm3' || c.key === 'heat' ? 'horizon-start' : ''
                   const cls = [tdClass, c.type === 'num' ? 'num' : '', horizon, start].filter(Boolean).join(' ')
                   return (
                     <td key={c.key} className={cls || undefined}>

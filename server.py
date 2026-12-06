@@ -609,6 +609,21 @@ def _merge_quote_remainder(
             seen.add(rid)
     return out
 
+
+def _board_public_row(row: dict | None) -> dict | None:
+    """Drop nested study blobs from board list rows (flat fields are enough).
+
+    Nested study duplicates every KPI and roughly doubles NSE/BSE All payloads,
+    which froze the browser when zustand re-persisted boards on each progress tick.
+    """
+    if not row:
+        return None
+    if "study" not in row:
+        return row
+    out = dict(row)
+    out.pop("study", None)
+    return out
+
 _CA_FILES = (
     "/etc/ssl/cert.pem",
     "/private/etc/ssl/cert.pem",
@@ -673,7 +688,8 @@ YAHOO_TF = {
     "6m": ("1d", "6mo"),
     "1y": ("1d", "1y"),
     "5y": ("1wk", "5y"),
-    "max": ("1wk", "max"),
+    # Yahoo range=max weekly is thin on .NS (~7y / ~370 bars). 10y ≈520 weeks.
+    "max": ("1wk", "10y"),
 }
 
 
@@ -1062,16 +1078,33 @@ def _history_yahoo(
         return {"s": "error"}
     quote_block = ((result.get("indicators") or {}).get("quote") or [None])[0] or {}
     times = result.get("timestamp") or []
+    meta = result.get("meta") or {}
+    traded = _num(meta.get("regularMarketTime"))
+    session_date = ""
+    if traded:
+        session_date = datetime.fromtimestamp(int(traded), tz=timezone.utc).astimezone(IST).strftime("%Y-%m-%d")
+    # Prefer last chart close over regularMarketPrice — meta often lags after the close.
+    closes = quote_block.get("close") or []
+    chart_close = next((float(c) for c in reversed(closes) if c is not None), None)
+    session_close = chart_close if chart_close is not None else _num(meta.get("regularMarketPrice"))
     payload_out = {
         "s": "ok",
         "t": times,
         "o": quote_block.get("open") or [],
         "h": quote_block.get("high") or [],
         "l": quote_block.get("low") or [],
-        "c": quote_block.get("close") or [],
+        "c": closes,
         "v": quote_block.get("volume") or [],
         "_source": "yahoo",
         "_ticker": ticker,
+        "_session": {
+            "date": session_date,
+            "open": _num(meta.get("regularMarketOpen")),
+            "high": _num(meta.get("regularMarketDayHigh")),
+            "low": _num(meta.get("regularMarketDayLow")),
+            "close": session_close,
+            "volume": _num(meta.get("regularMarketVolume")),
+        },
     }
     with _yahoo_hist_lock:
         _yahoo_hist[cache_key] = payload_out
@@ -1129,16 +1162,21 @@ def _quote_yahoo(nse: str, exchange: str = "NSE") -> dict:
     meta = result.get("meta") or {}
     quote_block = ((result.get("indicators") or {}).get("quote") or [None])[0] or {}
     volumes = [v for v in (quote_block.get("volume") or []) if v is not None]
+    closes = [c for c in (quote_block.get("close") or []) if c is not None]
     avg20 = None
     if len(volumes) >= 2:
         window = volumes[-21:-1] if len(volumes) > 21 else volumes[:-1]
         if window:
             avg20 = sum(window) / len(window)
-    price = _num(meta.get("regularMarketPrice"))
-    prev = _num(meta.get("chartPreviousClose"))
-    change_pct = _num(meta.get("regularMarketChangePercent"))
-    if change_pct is None and price is not None and prev:
+    # Chart last close beats regularMarketPrice (meta often stale after cash close).
+    chart_close = float(closes[-1]) if closes else None
+    price = chart_close if chart_close is not None else _num(meta.get("regularMarketPrice"))
+    prev = float(closes[-2]) if len(closes) >= 2 else _num(meta.get("chartPreviousClose"))
+    change_pct = None
+    if price is not None and prev:
         change_pct = ((price - prev) / prev) * 100.0
+    elif _num(meta.get("regularMarketChangePercent")) is not None:
+        change_pct = _num(meta.get("regularMarketChangePercent"))
     market = "BSE" if str(meta.get("exchangeName") or "").upper() in {"BSE", "BOM"} else "NSE"
     sym = (nse or "").strip().upper()
     return {
@@ -3964,7 +4002,7 @@ def build_tech_board(
     universe_id = meta["id"]
     selected = _parse_tech_indicators(indicators)
     presets = _load_universe(universe_id)
-    cache_key = ("tech-board-v6", universe_id, tf_id, ",".join(selected))
+    cache_key = ("tech-board-v7", universe_id, tf_id, ",".join(selected))
     now = time.time()
     if not fresh:
         with _cache_lock:
@@ -3997,7 +4035,7 @@ def build_tech_board(
                         errors += 1
                         continue
                     if row:
-                        rows.append(row)
+                        rows.append(_board_public_row(row) or row)
             universe_note = (
                 f"{meta['label']}: tech-enriched {len(rows)}/{len(presets)}"
                 f" of {_universe_full_size(universe_id)} · {len(selected)} indicators"
@@ -4016,7 +4054,7 @@ def build_tech_board(
                         errors += 1
                         continue
                     if row:
-                        rows.append(row)
+                        rows.append(_board_public_row(row) or row)
             universe_note = (
                 f"{meta['label']} technical scan · {tf['label']} · {len(selected)} indicators"
             )
@@ -4102,7 +4140,7 @@ def build_board(
     meta = _universe_meta(universe_id)
     universe_id = meta["id"]
     presets = _load_universe(universe_id)
-    cache_key = ("board-v5", universe_id, tf_id)
+    cache_key = ("board-v6", universe_id, tf_id)
     now = time.time()
     if not fresh:
         with _cache_lock:
@@ -4134,7 +4172,7 @@ def build_board(
                         errors += 1
                         continue
                     if row:
-                        rows.append(row)
+                        rows.append(_board_public_row(row) or row)
             universe_note = (
                 f"{meta['label']}: volume-enriched {len(rows)}/{len(presets)}"
                 f" of {_universe_full_size(universe_id)}"
@@ -4150,7 +4188,7 @@ def build_board(
                         errors += 1
                         continue
                     if row:
-                        rows.append(row)
+                        rows.append(_board_public_row(row) or row)
             universe_note = f"{meta['label']} full volume scan · {tf['label']}"
     except Exception as exc:
         _scan_job_finish(progress_job, ok=False, error=str(exc))
@@ -4713,7 +4751,7 @@ def build_sci_board(
     meta = _universe_meta(universe_id)
     universe_id = meta["id"]
     presets = _load_universe(universe_id)
-    cache_key = ("sci-board-v5", universe_id, tf_id)
+    cache_key = ("sci-board-v6", universe_id, tf_id)
     now = time.time()
     if not fresh:
         with _cache_lock:
@@ -4744,7 +4782,7 @@ def build_sci_board(
                         errors += 1
                         continue
                     if row:
-                        rows.append(row)
+                        rows.append(_board_public_row(row) or row)
             universe_note = (
                 f"{meta['label']}: lab-enriched {len(rows)}/{len(presets)}"
                 f" of {_universe_full_size(universe_id)}"
@@ -4762,7 +4800,7 @@ def build_sci_board(
                         errors += 1
                         continue
                     if row:
-                        rows.append(row)
+                        rows.append(_board_public_row(row) or row)
             universe_note = (
                 f"{meta['label']} Lab · {tf['label']} · volume + chart patterns"
             )
@@ -6262,7 +6300,107 @@ def _chart_dashboard(rows: list[dict]) -> dict:
 
 _CANDLE_BODY_FLAT = 0.15  # candle body % treated as a doji
 _CANDLE_NET_FLAT = 0.35  # window open→close % that stays neutral
-_CANDLE_WINDOWS = (3, 5, 7)
+_CANDLE_WINDOWS = (3, 5, 7, 12)
+_CANDLE_SCORE_SPAN = len(_CANDLE_WINDOWS) * 3  # 3/5/7/12 × day/week/month
+_CANDLE_BIAS_AT = 4  # about one third of the 12 windows
+_CANDLE_ALIGNED_AT = 8
+
+
+def _cash_session_closed(moment: datetime | None = None) -> tuple[str, bool]:
+    """Latest NSE/BSE cash session date, and whether that session has finished.
+
+    After 15:30 IST, and on weekends, the session candle is final. Before the
+    open, the final session is the previous weekday. Holidays are not listed.
+    """
+    local = (moment or _now()).astimezone(IST)
+    day = local.date()
+    minutes = local.hour * 60 + local.minute
+
+    def weekday(value):
+        while value.weekday() >= 5:
+            value -= timedelta(days=1)
+        return value
+
+    if day.weekday() >= 5 or minutes > 15 * 60 + 30:
+        return weekday(day).isoformat(), True
+    if minutes < 9 * 60 + 15:
+        return weekday(day - timedelta(days=1)).isoformat(), True
+    return day.isoformat(), False
+
+
+def _session_daily_bar(date: str, session: dict, prev_close: float | None) -> dict | None:
+    """One completed day from the live session quote, when the daily feed has not printed it."""
+    close = _num(session.get("close"))
+    if close is None:
+        return None
+    opened = _num(session.get("open"))
+    if opened is None:
+        opened = prev_close
+    high = _num(session.get("high"))
+    low = _num(session.get("low"))
+    if high is None:
+        high = max(opened or close, close)
+    if low is None:
+        low = min(opened or close, close)
+    prev = prev_close if prev_close is not None else opened or close
+    change = close - prev if prev is not None else 0.0
+    when = datetime.strptime(date, "%Y-%m-%d").replace(tzinfo=IST)
+    return {
+        "ts": int(when.timestamp()),
+        "date": date,
+        "label": when.strftime("%-d %b"),
+        "open": round(opened, 2) if opened is not None else None,
+        "high": round(float(high), 2),
+        "low": round(float(low), 2),
+        "close": round(close, 2),
+        "volume": int(_num(session.get("volume")) or 0),
+        "up": change >= 0,
+        "change": round(change, 2),
+        "change_pct": round((change / prev) * 100, 2) if prev else 0.0,
+    }
+
+
+def _candle_days_for_session(
+    bars: list[dict],
+    session: dict | None = None,
+    *,
+    moment: datetime | None = None,
+) -> list[dict]:
+    """Daily candles for 2D/3D/5D/7D/12D and the week/month fold.
+
+    While the cash market is open, today's partial bar stays out.
+    After the session ends, that day is included. If the chart feed has
+    not printed it yet, the session quote is appended.
+
+    Never overwrite a finished daily bar with Yahoo ``regularMarketPrice`` —
+    that meta field often lags the chart close (e.g. ABBOTINDIA 27,675 vs
+    true 27,760) and corrupts Close / Today % / window leans.
+    """
+    out = [bar for bar in (bars or []) if bar.get("date")]
+    if not out:
+        return out
+    session_day, closed = _cash_session_closed(moment)
+    if not closed:
+        trimmed = [bar for bar in out if bar["date"] < session_day]
+        return trimmed or out
+    quote = session or {}
+    quote_day = str(quote.get("date") or "")
+    # History already has the finished session day — trust the chart bar.
+    if out[-1]["date"] == session_day:
+        return out
+    if out[-1]["date"] < session_day and quote_day == session_day:
+        bar = _session_daily_bar(session_day, quote, out[-1].get("close"))
+        if bar:
+            out.append(bar)
+    return out
+
+
+def _load_candle_days(nse: str, exchange: str = "NSE") -> list[dict]:
+    """One year of daily candles, with today's finished session included after the close."""
+    raw = _history_yahoo(nse, "1y", exchange=exchange or "NSE")
+    bars = _history_to_tf_bars(raw, "1y")
+    session = raw.get("_session") if isinstance(raw, dict) else None
+    return _candle_days_for_session(bars, session)
 
 
 def _resample_calendar(bars: list[dict], period: str) -> list[dict]:
@@ -6308,9 +6446,11 @@ def _resample_calendar(bars: list[dict], period: str) -> list[dict]:
 def _candle_stretch(bars: list[dict], n: int) -> dict:
     """Last n candles: bull, bear, or neutral.
 
-    Bull when the window closed up and more candles are green than red.
-    Bear is the mirror. A doji body under 0.15% does not vote. A net move
-    inside ±0.35% stays neutral even if the colors lean one way.
+    Bull when the window closed up, at least one candle is green, and greens
+    are at least the reds. Bear is the mirror and needs at least one red candle.
+    A doji body under 0.15% does not vote. All dojis stay Flat. A net move
+    inside ±0.35% stays neutral even if the colors lean one way. A color tie
+    with votes on both sides follows the net move.
     """
     empty = {"bias": None, "net": None, "up": None, "down": None}
     if len(bars) < n:
@@ -6333,10 +6473,10 @@ def _candle_stretch(bars: list[dict], n: int) -> dict:
             up += 1
         elif body < -_CANDLE_BODY_FLAT:
             down += 1
-    # A color tie follows the net move. Opposite colors keep the window neutral.
-    if net >= _CANDLE_NET_FLAT and up >= down:
+    # A tie with votes on both sides follows the net. Zero reds cannot be Bear.
+    if net >= _CANDLE_NET_FLAT and up >= down and up > 0:
         bias = "bull"
-    elif net <= -_CANDLE_NET_FLAT and down >= up:
+    elif net <= -_CANDLE_NET_FLAT and down >= up and down > 0:
         bias = "bear"
     else:
         bias = "neutral"
@@ -6344,13 +6484,8 @@ def _candle_stretch(bars: list[dict], n: int) -> dict:
 
 
 def _scan_candle_row(preset: dict) -> dict | None:
-    """One year of daily candles, then the last 3/5/7 days, weeks, and months."""
-    bars = _load_bars(
-        preset["nse"],
-        "1y",
-        exchange=preset.get("exchange") or "NSE",
-        fast=True,
-    )
+    """One year of daily candles, then the last 3/5/7/12 days, weeks, and months."""
+    bars = _load_candle_days(preset["nse"], preset.get("exchange") or "NSE")
     if not bars:
         return None
     weekly = _resample_calendar(bars, "W")
@@ -6405,13 +6540,16 @@ def _scan_candle_row(preset: dict) -> dict | None:
                 filled += 1
     row["score"] = score
     row["windows"] = filled
-    row["bias"] = "bullish" if score >= 3 else "bearish" if score <= -3 else "neutral"
-    # Horizon lean: ≥2 of 3 windows bull / bear on that horizon.
+    row["bias"] = (
+        "bullish" if score >= _CANDLE_BIAS_AT else "bearish" if score <= -_CANDLE_BIAS_AT else "neutral"
+    )
+    # Horizon lean: more than half the windows on that horizon.
+    lean_need = len(_CANDLE_WINDOWS) // 2 + 1
     for prefix in ("d", "w", "m"):
         bulls = sum(1 for n in _CANDLE_WINDOWS if row.get(f"{prefix}{n}") == "bull")
         bears = sum(1 for n in _CANDLE_WINDOWS if row.get(f"{prefix}{n}") == "bear")
-        row[f"{prefix}_lean"] = "bull" if bulls >= 2 else "bear" if bears >= 2 else "flat"
-    # Extra short window for the 2D↑ filter / column (not part of Score ±N/9).
+        row[f"{prefix}_lean"] = "bull" if bulls >= lean_need else "bear" if bears >= lean_need else "flat"
+    # Extra short window for the 2D↑ filter / column (not part of Score ±N/12).
     stretch2 = _candle_stretch(bars, 2)
     row["d2"] = stretch2["bias"]
     row["d2_net"] = stretch2["net"]
@@ -6431,7 +6569,7 @@ def _scan_candle_row(preset: dict) -> dict | None:
 
 
 def _candle_horizon_points(row: dict, prefix: str) -> int:
-    """Sum of bull(+1)/bear(−1) across 3/5/7 windows on one horizon (−3…+3)."""
+    """Sum of bull(+1)/bear(−1) across 3/5/7/12 windows on one horizon (−4…+4)."""
     total = 0
     for n in _CANDLE_WINDOWS:
         bias = row.get(f"{prefix}{n}")
@@ -6448,7 +6586,7 @@ def _candle_turnaround(row: dict) -> tuple[str | None, int]:
     Bull turn: month still weak (≤ −2), days recovering (day ≥ +1 or flat+2D bull).
     Bear turn: month still strong (≥ +2), days rolling over.
     Strength 1…3 from day lean / 2D confirmation.
-    Not part of Score ±N/9.
+    Not part of Score ±N/12.
     """
     day = _candle_horizon_points(row, "d")
     week = _candle_horizon_points(row, "w")
@@ -6494,7 +6632,7 @@ def _candle_dashboard(rows: list[dict]) -> dict:
         "bullish": sum(1 for row in rows if row.get("bias") == "bullish"),
         "bearish": sum(1 for row in rows if row.get("bias") == "bearish"),
         "neutral": sum(1 for row in rows if row.get("bias") == "neutral"),
-        "aligned": sum(1 for row in rows if abs(row.get("score") or 0) >= 6),
+        "aligned": sum(1 for row in rows if abs(row.get("score") or 0) >= _CANDLE_ALIGNED_AT),
         "day_bull": lean("d", "bull"),
         "day_bear": lean("d", "bear"),
         "week_bull": lean("w", "bull"),
@@ -6509,19 +6647,22 @@ def _candle_dashboard(rows: list[dict]) -> dict:
 
 CANDLE_FORMULAS = {
     "window": (
-        "Each cell is Bull/Bear/Flat (green/window). Daily has 2D plus 3/5/7; weekly and monthly "
-        "use 3/5/7 from the same year folded by calendar week and month. "
-        "The unfinished week and month stay as the latest candle. 2D feeds the 2D↑ filter only."
+        "Each cell is Bull/Bear/Flat. Bull shows (green/window), Bear shows (red/window). "
+        "Daily has 2D plus 3/5/7/12; weekly and monthly use 3/5/7/12 from the same year "
+        "folded by calendar week and month. While the cash market is open, today's partial "
+        "bar stays out of these windows. After the close, today's candle is included in "
+        "2D/3D/5D/7D/12D and in the current week and month. 2D feeds the 2D↑ filter only."
     ),
     "bias": (
-        "Bull (e.g. 2/3): window close is at least 0.35% above the first open, and green candles "
-        "are at least as many as red. Bear is the mirror. A color tie follows the net move. "
-        "Opposite colors, or a net move inside ±0.35%, stay Flat. "
+        "Bull (e.g. 2/3 greens): window close is at least 0.35% above the first open, at least one "
+        "candle is green, and greens are at least the reds. Bear (e.g. 2/3 reds) is the mirror and "
+        "needs at least one red candle. A tie with votes on both sides follows the net move. "
+        "Opposite colors, a net move inside ±0.35%, or a window with no voting candles stay Flat. "
         "A candle body under 0.15% is a doji and does not vote."
     ),
     "score": (
-        "Score = bull windows − bear windows, shown as ±N/9 across 3/5/7 × Day/Week/Month only "
-        "(2D and Turn are excluded). Row bias is bullish at Score ≥ +3 and bearish at Score ≤ −3. "
+        "Score = bull windows − bear windows, shown as ±N/12 across 3/5/7/12 × Day/Week/Month only "
+        "(2D and Turn are excluded). Row bias is bullish at Score ≥ +4 and bearish at Score ≤ −4. "
         "Close is green when the day is up."
     ),
     "turn": (
@@ -6541,7 +6682,13 @@ def build_candle_board(
     meta = _universe_meta(universe_id)
     universe_id = meta["id"]
     presets = _load_universe(universe_id)
-    cache_key = ("candle-board-v8", universe_id)
+    session_day, session_closed = _cash_session_closed()
+    cache_key = (
+        "candle-board-v11",
+        universe_id,
+        session_day,
+        "closed" if session_closed else "open",
+    )
     now = time.time()
     if not fresh:
         with _cache_lock:
@@ -6572,7 +6719,7 @@ def build_candle_board(
                     errors += 1
                     continue
                 if row:
-                    rows.append(row)
+                    rows.append(_board_public_row(row) or row)
         universe_note = (
             f"{meta['label']}: candle-read {len(rows)}/{len(presets)}"
             f" of {_universe_full_size(universe_id)}"
@@ -6594,7 +6741,7 @@ def build_candle_board(
         "desk": "candle",
         "session": session_status(),
         "timeframe": "1y",
-        "timeframe_label": "Daily · 2D + 3/5/7 D W M",
+        "timeframe_label": "Daily · 2D + 3/5/7/12 D W M",
         "universe": universe_id,
         "universe_label": meta["label"],
         "universe_size": _universe_full_size(universe_id),
@@ -6605,7 +6752,7 @@ def build_candle_board(
         "source": {
             "name": sources.get("plot_source") or "Yahoo",
             "verified": bool(sources.get("ready")),
-            "note": universe_note + " · last 3/5/7 daily, weekly, and monthly candles",
+            "note": universe_note + " · last 3/5/7/12 daily, weekly, and monthly candles",
         },
         "sources": sources.get("sources", []),
         "counts": {
@@ -6613,7 +6760,7 @@ def build_candle_board(
             "bullish": sum(1 for row in rows if row.get("bias") == "bullish"),
             "bearish": sum(1 for row in rows if row.get("bias") == "bearish"),
             "neutral": sum(1 for row in rows if row.get("bias") == "neutral"),
-            "aligned": sum(1 for row in rows if abs(row.get("score") or 0) >= 6),
+            "aligned": sum(1 for row in rows if abs(row.get("score") or 0) >= _CANDLE_ALIGNED_AT),
             "turn_bull": sum(1 for row in rows if row.get("turn") == "bull"),
             "turn_bear": sum(1 for row in rows if row.get("turn") == "bear"),
         },
@@ -6641,7 +6788,7 @@ def build_chart_board(
     meta = _universe_meta(universe_id)
     universe_id = meta["id"]
     presets = _load_universe(universe_id)
-    cache_key = ("chart-board-v20", universe_id, tf_id)
+    cache_key = ("chart-board-v22", universe_id, tf_id)
     now = time.time()
     if not fresh:
         with _cache_lock:
@@ -6676,7 +6823,7 @@ def build_chart_board(
                         errors += 1
                         continue
                     if row:
-                        rows.append(row)
+                        rows.append(_board_public_row(row) or row)
             universe_note = (
                 f"{meta['label']}: chart-enriched {len(rows)}/{len(presets)}"
                 f" of {_universe_full_size(universe_id)}"
@@ -6694,7 +6841,7 @@ def build_chart_board(
                         errors += 1
                         continue
                     if row:
-                        rows.append(row)
+                        rows.append(_board_public_row(row) or row)
             universe_note = f"{meta['label']} Chart Analysis · {tf['label']} · ChartSchool"
     except Exception as exc:
         _scan_job_finish(progress_job, ok=False, error=str(exc))
@@ -6774,6 +6921,435 @@ def clear_runtime_caches() -> dict:
     }
 
 
+_WATCH_SYMBOL = re.compile(r"^[A-Z0-9][A-Z0-9.&-]{0,24}$")
+_WATCH_MAX = 80
+
+
+def _watch_pct(price: float | None, anchor: float | None) -> float | None:
+    if price is None or anchor is None or anchor == 0:
+        return None
+    return round((price - anchor) / anchor * 100.0, 2)
+
+
+def _watch_bar_date(bar: dict):
+    raw = str(bar.get("date") or "")[:10]
+    try:
+        return datetime.strptime(raw, "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+def _watch_hl(series: list[dict], live_low: float | None, live_high: float | None) -> tuple[float | None, float | None]:
+    lows: list[float] = []
+    highs: list[float] = []
+    for bar in series:
+        low = bar.get("low") if bar.get("low") is not None else bar.get("close")
+        high = bar.get("high") if bar.get("high") is not None else bar.get("close")
+        if low is not None:
+            lows.append(float(low))
+        if high is not None:
+            highs.append(float(high))
+    if live_low is not None:
+        lows.append(float(live_low))
+    if live_high is not None:
+        highs.append(float(live_high))
+    if not lows or not highs:
+        return None, None
+    return round(min(lows), 2), round(max(highs), 2)
+
+
+def _watch_prior_close(bars: list[dict], in_period) -> float | None:
+    """Last close before the current week or month."""
+    prior = None
+    for bar in bars:
+        if in_period(bar):
+            break
+        close = _num(bar.get("close"))
+        if close is not None:
+            prior = close
+    return prior
+
+
+def _watch_years_back(day, years: int):
+    try:
+        return day.replace(year=day.year - years)
+    except ValueError:
+        return day.replace(year=day.year - years, day=28)
+
+
+def _watch_span(bars: list[dict], start, price: float | None, day_low: float | None, day_high: float | None) -> dict:
+    """High, low, and change versus the close just before `start`."""
+    window: list[dict] = []
+    anchor = None
+    for bar in bars:
+        day = _watch_bar_date(bar)
+        if day is None or day < start:
+            close = _num(bar.get("close"))
+            if close is not None:
+                anchor = close
+            continue
+        window.append(bar)
+    if anchor is None and window:
+        anchor = _num(window[0].get("open")) or _num(window[0].get("close"))
+    low, high = _watch_hl(window, day_low, day_high)
+    return {"low": low, "high": high, "chg": _watch_pct(price, anchor)}
+
+
+def _watch_day_chg(meta: dict, bars: list[dict], price: float | None, today) -> float | None:
+    """Session change. chartPreviousClose is the start of the 5-year chart, not yesterday."""
+    live = _num(meta.get("regularMarketChangePercent"))
+    if live is not None:
+        return round(live, 2)
+    if price is None or len(bars) < 2:
+        return None
+    last_day = str(bars[-1].get("date") or "")
+    anchor = _num(bars[-2].get("close")) if last_day == today.isoformat() else _num(bars[-1].get("close"))
+    return _watch_pct(price, anchor)
+
+
+_watch_sc_index: dict[tuple[str, str], str] | None = None
+
+
+def _watch_sc_id(symbol: str, exchange: str, given: str) -> str:
+    given = (given or "").strip()
+    if given:
+        return given
+    global _watch_sc_index
+    if _watch_sc_index is None:
+        index: dict[tuple[str, str], str] = {}
+        if get_universe_rows is not None:
+            for book, ex in (("nse_all", "NSE"), ("bse_all", "BSE")):
+                try:
+                    rows = get_universe_rows(book)
+                except (OSError, ValueError, TypeError):
+                    rows = []
+                for row in rows or []:
+                    sc = str(row.get("sc_id") or "").strip()
+                    if not sc:
+                        continue
+                    for field in ("nse", "id", "bse"):
+                        key = str(row.get(field) or "").strip().upper()
+                        if key:
+                            index[(ex, key)] = sc
+        _watch_sc_index = index
+    return _watch_sc_index.get((exchange, symbol), "")
+
+
+def _watch_mcap(sc_id: str, exchange: str) -> float | None:
+    """Moneycontrol MKTCAP is already in crore."""
+    sc_id = (sc_id or "").strip()
+    if not sc_id:
+        return None
+    markets = ("bse", "nse") if exchange == "BSE" else ("nse", "bse")
+    for market in markets:
+        url = f"https://priceapi.moneycontrol.com/pricefeed/{market}/equitycash/{quote(sc_id)}"
+        try:
+            payload = _get_json(url, timeout=4)
+        except (URLError, HTTPError, TimeoutError, OSError, ValueError, json.JSONDecodeError):
+            continue
+        data = payload.get("data") if isinstance(payload, dict) else None
+        if isinstance(data, dict):
+            mcap = _num(data.get("MKTCAP"))
+            if mcap is not None:
+                return mcap
+    return None
+
+
+_mcap_cache: dict[tuple[str, str], float] = {}
+_mcap_cache_lock = threading.Lock()
+_symbol_ids: dict[str, dict] | None = None
+_sc_lookup_cache: dict[str, str] = {}
+
+
+def _symbol_ids_index() -> dict[str, dict]:
+    """Symbol → quote id, ISIN, and BSE code from the full NSE and BSE books."""
+    global _symbol_ids
+    if _symbol_ids is not None:
+        return _symbol_ids
+    index: dict[str, dict] = {}
+    for book in ("nse_all", "bse_all"):
+        try:
+            rows = _load_universe(book)
+        except (OSError, ValueError, RuntimeError, TypeError):
+            rows = []
+        for row in rows:
+            symbol = str(row.get("nse") or row.get("id") or "").strip().upper()
+            if not symbol:
+                continue
+            current = index.get(symbol) or {}
+            sc_id = str(row.get("sc_id") or "").strip() or str(current.get("sc_id") or "")
+            index[symbol] = {
+                "sc_id": sc_id,
+                "isin": str(row.get("isin") or current.get("isin") or "").strip().upper(),
+                "bse": str(row.get("bse") or current.get("bse") or "").strip(),
+                "exchange": str(row.get("exchange") or current.get("exchange") or "NSE").strip().upper() or "NSE",
+            }
+    _symbol_ids = index
+    return index
+
+
+def _sc_id_from_code(code: str) -> str:
+    """Resolve a quote id from an ISIN or BSE code. The code must appear in the hit."""
+    code = (code or "").strip().upper()
+    if not code:
+        return ""
+    with _mcap_cache_lock:
+        if code in _sc_lookup_cache:
+            return _sc_lookup_cache[code]
+    found = ""
+    url = (
+        "https://www.moneycontrol.com/mccode/common/autosuggestion_solr.php"
+        f"?classic=true&query={quote(code)}&type=1&format=json"
+    )
+    try:
+        items = _get_json(url, timeout=8)
+    except (URLError, HTTPError, TimeoutError, OSError, ValueError, json.JSONDecodeError):
+        items = []
+    if isinstance(items, list):
+        for item in items[:8]:
+            sc_id = str(item.get("sc_id") or "").strip()
+            blob = str(item.get("pdt_dis_nm") or "").upper().replace("&NBSP;", " ")
+            if sc_id and code in blob:
+                found = sc_id
+                break
+    with _mcap_cache_lock:
+        _sc_lookup_cache[code] = found
+    return found
+
+
+def _mcap_identity(nse: str, sc_id: str, exchange: str) -> tuple[str, str]:
+    ident = _symbol_ids_index().get(nse, {})
+    exchange = (ident.get("exchange") or exchange or "NSE").upper() or "NSE"
+    sc_id = (sc_id or ident.get("sc_id") or "").strip()
+    if sc_id:
+        return sc_id, exchange
+    for code in (ident.get("isin") or "", ident.get("bse") or ""):
+        resolved = _sc_id_from_code(code)
+        if resolved:
+            return resolved, exchange
+    return "", exchange
+
+
+def build_mcap_lookup(items: list) -> dict:
+    """Market cap in crore for board MCAP Cr + CSV export. Cached after the first lookup."""
+    jobs: list[tuple[str, str, str]] = []
+    seen: set[str] = set()
+    found: dict[str, float | None] = {}
+    for item in items[:6000]:
+        if not isinstance(item, dict):
+            continue
+        nse = str(item.get("nse") or item.get("symbol") or "").strip().upper()
+        sc_id = str(item.get("sc_id") or "").strip()
+        exchange = str(item.get("exchange") or "NSE").strip().upper() or "NSE"
+        if not nse or nse in seen:
+            continue
+        seen.add(nse)
+        key = (sc_id, exchange) if sc_id else None
+        with _mcap_cache_lock:
+            cached = _mcap_cache.get(key) if key else None
+        if cached is not None:
+            found[nse] = cached
+        else:
+            jobs.append((nse, sc_id, exchange))
+
+    def one(job: tuple[str, str, str]) -> tuple[str, float | None]:
+        nse, sc_id, exchange = job
+        sc_id, exchange = _mcap_identity(nse, sc_id, exchange)
+        if not sc_id:
+            return nse, None
+        key = (sc_id, exchange)
+        with _mcap_cache_lock:
+            cached = _mcap_cache.get(key)
+        if cached is not None:
+            return nse, cached
+        try:
+            value = _watch_mcap(sc_id, exchange)
+        except (URLError, HTTPError, TimeoutError, OSError, ValueError, RuntimeError):
+            value = None
+        if value is not None:
+            with _mcap_cache_lock:
+                _mcap_cache[key] = value
+        return nse, value
+
+    if jobs:
+        workers = 16 if len(jobs) > 40 else 8
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for nse, value in pool.map(one, jobs):
+                found[nse] = value
+    return {"mcaps": {nse: value for nse, value in found.items() if value is not None}}
+
+
+def _watch_chart(symbol: str, exchange: str) -> tuple[list[dict], dict]:
+    """One Yahoo daily chart: 5 years of bars plus the live quote meta."""
+    ticker = _yahoo_ticker(symbol, exchange)
+    if not ticker:
+        return [], {}
+    url = (
+        "https://query1.finance.yahoo.com/v8/finance/chart/"
+        f"{quote(ticker, safe='^.')}?interval=1d&range=5y"
+    )
+    payload = _yahoo_get_json(url, timeout=20)
+    result = ((payload.get("chart") or {}).get("result") or [None])[0]
+    if not result:
+        return [], {}
+    meta = result.get("meta") or {}
+    quote_block = ((result.get("indicators") or {}).get("quote") or [None])[0] or {}
+    raw = {
+        "s": "ok",
+        "t": result.get("timestamp") or [],
+        "o": quote_block.get("open") or [],
+        "h": quote_block.get("high") or [],
+        "l": quote_block.get("low") or [],
+        "c": quote_block.get("close") or [],
+        "v": quote_block.get("volume") or [],
+    }
+    return _bars_from_history(raw, intraday=False), meta
+
+
+def _watch_row(item: dict) -> dict:
+    symbol = re.sub(r"\s+", "", str(item.get("symbol") or "")).upper()
+    exchange = "BSE" if str(item.get("exchange") or "NSE").upper() == "BSE" else "NSE"
+    added_on = str(item.get("added_on") or "")[:10]
+    added_price = _num(item.get("added_price"))
+    base = {
+        "symbol": symbol,
+        "name": str(item.get("name") or symbol),
+        "exchange": exchange,
+        "added_on": added_on,
+        "added_price": added_price,
+    }
+    if not _WATCH_SYMBOL.match(symbol):
+        return {**base, "error": "Bad symbol"}
+    try:
+        bars, meta = _watch_chart(symbol, exchange)
+    except (RuntimeError, URLError, HTTPError, TimeoutError, OSError, ValueError, TypeError) as exc:
+        return {**base, "error": str(exc)}
+    if not bars and not meta:
+        return {**base, "error": "No quote"}
+
+    price = _num(meta.get("regularMarketPrice"))
+    if price is None and bars:
+        price = _num(bars[-1].get("close"))
+    day_low = _num(meta.get("regularMarketDayLow"))
+    day_high = _num(meta.get("regularMarketDayHigh"))
+    if bars:
+        last = bars[-1]
+        if day_low is None:
+            day_low = _num(last.get("low")) or _num(last.get("close"))
+        if day_high is None:
+            day_high = _num(last.get("high")) or _num(last.get("close"))
+    name = str(meta.get("longName") or meta.get("shortName") or base["name"] or symbol)
+    sc_id = _watch_sc_id(symbol, exchange, str(item.get("sc_id") or ""))
+    mcap = _watch_mcap(sc_id, exchange)
+
+    today = datetime.now(tz=IST).date()
+    week_key = today.isocalendar()[:2]
+
+    def in_week(bar: dict) -> bool:
+        day = _watch_bar_date(bar)
+        return bool(day and day.isocalendar()[:2] == week_key)
+
+    def in_month(bar: dict) -> bool:
+        day = _watch_bar_date(bar)
+        return bool(day and (day.year, day.month) == (today.year, today.month))
+
+    week_bars = [bar for bar in bars if in_week(bar)]
+    month_bars = [bar for bar in bars if in_month(bar)]
+    quarter_bars = bars[-63:] if bars else []
+    if len(bars) > 63:
+        quarter_anchor = _num(bars[-64].get("close"))
+    elif bars:
+        quarter_anchor = _num(bars[0].get("open")) or _num(bars[0].get("close"))
+    else:
+        quarter_anchor = None
+
+    week_anchor = _watch_prior_close(bars, in_week)
+    month_anchor = _watch_prior_close(bars, in_month)
+    # Same-day add anchors at the live price so "since added" starts at 0.
+    if added_price is None:
+        if added_on == today.isoformat():
+            added_price = price
+        elif added_on and bars:
+            for bar in bars:
+                day = str(bar.get("date") or "")
+                if day and day <= added_on and _num(bar.get("close")) is not None:
+                    added_price = _num(bar.get("close"))
+            if added_price is None:
+                added_price = _num(bars[0].get("close"))
+        elif price is not None:
+            added_price = price
+
+    days = None
+    if added_on:
+        try:
+            added_day = datetime.strptime(added_on, "%Y-%m-%d").date()
+            days = (today - added_day).days
+        except ValueError:
+            days = None
+
+    spark_closes = [float(bar["close"]) for bar in quarter_bars if bar.get("close") is not None]
+    spark = _spark_closes(spark_closes, 63)
+    spark_up = len(spark_closes) >= 2 and spark_closes[-1] >= spark_closes[0]
+    m3 = _watch_pct(price, quarter_anchor)
+
+    def pack(low, high, chg) -> dict:
+        return {"low": low, "high": high, "chg": chg}
+
+    return {
+        **base,
+        "name": name,
+        "ltp": round(price, 2) if price is not None else None,
+        "added_price": round(added_price, 2) if added_price is not None else None,
+        "since_pct": _watch_pct(price, added_price),
+        "days": days,
+        "mcap": mcap,
+        "day": pack(
+            round(day_low, 2) if day_low is not None else None,
+            round(day_high, 2) if day_high is not None else None,
+            _watch_day_chg(meta, bars, price, today),
+        ),
+        "week": pack(*_watch_hl(week_bars, day_low, day_high), _watch_pct(price, week_anchor)),
+        "month": pack(*_watch_hl(month_bars, day_low, day_high), _watch_pct(price, month_anchor)),
+        "quarter": pack(*_watch_hl(quarter_bars, day_low, day_high), m3),
+        "year": _watch_span(bars, _watch_years_back(today, 1), price, day_low, day_high),
+        "y3": _watch_span(bars, _watch_years_back(today, 3), price, day_low, day_high),
+        "y5": _watch_span(bars, _watch_years_back(today, 5), price, day_low, day_high),
+        "m3_pct": m3,
+        "spark": spark,
+        "spark_up": spark_up,
+    }
+
+
+def build_watchlist(items: list) -> dict:
+    """Quotes and range stats for a locally saved watchlist."""
+    clean: list[dict] = []
+    for item in items[:_WATCH_MAX]:
+        if isinstance(item, dict):
+            clean.append(item)
+    rows: list[dict | None] = [None] * len(clean)
+    workers = min(8, max(1, len(clean)))
+    if clean:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = {pool.submit(_watch_row, item): idx for idx, item in enumerate(clean)}
+            for future in as_completed(futures):
+                idx = futures[future]
+                try:
+                    rows[idx] = future.result()
+                except Exception as exc:  # noqa: BLE001 — one name should not blank the list
+                    rows[idx] = {
+                        "symbol": str(clean[idx].get("symbol") or ""),
+                        "exchange": str(clean[idx].get("exchange") or "NSE"),
+                        "error": str(exc),
+                    }
+    done = [row for row in rows if row]
+    return {
+        "as_of": _ist_stamp(),
+        "count": len(done),
+        "errors": sum(1 for row in done if row.get("error")),
+        "rows": done,
+    }
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "SignalDesk/1.3"
 
@@ -6817,6 +7393,37 @@ class Handler(BaseHTTPRequestHandler):
                 return
             return
         self._send(code, raw, "application/json; charset=utf-8")
+
+    def do_POST(self) -> None:  # noqa: N802
+        parsed = urlparse(self.path)
+        if parsed.path not in {"/api/watchlist", "/api/mcap"}:
+            self._send(404, b"Not found", "text/plain; charset=utf-8")
+            return
+        try:
+            length = int(self.headers.get("Content-Length") or "0")
+        except ValueError:
+            length = 0
+        limit = 1_500_000 if parsed.path == "/api/mcap" else 262_144
+        if length < 0 or length > limit:
+            self._json({"error": "Payload too large"}, code=413)
+            return
+        raw = self.rfile.read(length) if length else b"{}"
+        try:
+            body = json.loads(raw.decode() or "{}")
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            self._json({"error": "Invalid JSON"}, code=400)
+            return
+        items = body.get("items") if isinstance(body, dict) else None
+        if not isinstance(items, list):
+            self._json({"error": "items required"}, code=400)
+            return
+        try:
+            if parsed.path == "/api/mcap":
+                self._json(build_mcap_lookup(items))
+            else:
+                self._json(build_watchlist(items))
+        except (URLError, HTTPError, TimeoutError, OSError, ValueError, RuntimeError) as exc:
+            self._json({"error": f"Request failed: {exc}"}, code=502)
 
     def do_GET(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
@@ -7042,7 +7649,7 @@ def main() -> None:
         raise SystemExit("Could not bind a local port between 8797 and 8806.")
     ui = "React (web/dist)" if (WEB_DIST / "index.html").is_file() else "legacy static/"
     print(f"Signal Desk is running at http://127.0.0.1:{port}")
-    print(f"UI: {ui} · Volume · Technical · Lab · Chart · Candles. Press Ctrl+C to stop.")
+    print(f"UI: {ui} · Volume · Technical · Lab · Chart · Candles · Watchlist. Press Ctrl+C to stop.")
     print("Universe: NSE/BSE dimension · refresh every Monday 07:00 IST")
     try:
         server.serve_forever()

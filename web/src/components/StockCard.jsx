@@ -1,4 +1,4 @@
-import { displayStock, fmtCompact, fmtNum, stockSymbol } from '../utils'
+import { displayStock, fmtCompact, fmtMcap, fmtNum, stockSymbol } from '../utils'
 import { tradingViewUrl } from '../utils'
 import { useDesk } from '../store'
 import Sparkline from './Sparkline'
@@ -31,7 +31,7 @@ function scoreLabel(score, desk) {
   const n = Number(score)
   const body = Number.isInteger(n) ? String(n) : n.toFixed(1)
   if (desk === 'chart' || desk === 'sci') return body
-  if (desk === 'candle') return (n > 0 ? '+' : '') + body + '/9'
+  if (desk === 'candle') return (n > 0 ? '+' : '') + body + '/12'
   return (n > 0 ? '+' : '') + body
 }
 
@@ -137,7 +137,7 @@ function metrics(row, desk) {
       {
         key: 'Score',
         value: scoreLabel(row.score, 'candle'),
-        tone: row.score == null ? '' : row.score >= 3 ? 'pos' : row.score <= -3 ? 'neg' : '',
+        tone: row.score == null ? '' : row.score >= 4 ? 'pos' : row.score <= -4 ? 'neg' : '',
       },
       {
         key: 'Bias',
@@ -424,6 +424,11 @@ export default function StockCard({ row }) {
           ) : (
             <span className="stock-box-sym">{sym || row.label || '—'}</span>
           )}
+          {desk !== 'candle' ? (
+            <span className="stock-mcap" title="Market cap · ₹ crore">
+              {row.mcap != null && Number.isFinite(Number(row.mcap)) ? fmtMcap(row.mcap) : '—'}
+            </span>
+          ) : null}
         </div>
         <span
           className={'chg-pill ' + chgTone(row.today_chg ?? row.change_pct)}
@@ -446,14 +451,17 @@ export default function StockCard({ row }) {
 
       {desk === 'candle' ? (
         <div className="candle-heat stock-box-heat" aria-label="Window map">
-          {['d3', 'd5', 'd7', 'w3', 'w5', 'w7', 'm3', 'm5', 'm7'].map((key, i) => {
+          {['d2', 'd3', 'd5', 'd7', 'd12', 'w3', 'w5', 'w7', 'w12', 'm3', 'm5', 'm7', 'm12'].map((key, i) => {
             const v = row[key]
-            const tone = v === 'bull' ? 'up' : v === 'bear' ? 'down' : v ? 'flat' : 'empty'
+            const tone = v === 'bull' ? 'up' : v === 'bear' ? 'down' : v ? 'flat' : 'heat-na'
+            // Group breaks after Day (5) and Week (5+4) — same as table Map.
+            const groupStart = i === 5 || i === 9
             return (
-              <i
+              <span
                 key={key}
-                className={'candle-heat-cell ' + tone + (i === 3 || i === 6 ? ' group-start' : '')}
+                className={'candle-heat-cell ' + tone + (groupStart ? ' group-start' : '')}
                 title={key.toUpperCase()}
+                aria-hidden="true"
               />
             )
           })}
