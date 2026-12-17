@@ -27,7 +27,7 @@ function fmtVolK(value) {
   if (value == null || Number.isNaN(Number(value))) return '—'
   const n = Number(value)
   if (n >= 1e5) return (n / 1e5).toFixed(2) + ' L'
-  if (n >= 1e3) return (n / 1e3).toFixed(2)
+  if (n >= 1e3) return (n / 1e3).toFixed(2) + 'k'
   return String(Math.round(n))
 }
 
@@ -102,11 +102,12 @@ function withVolumeKpis(rows, rvolWindow = 50) {
   })
 }
 
-function Metric({ label, value, tone }) {
+function Metric({ label, value, tone, wide }) {
+  const cls = [tone ? 'tone-' + tone : '', wide ? 'is-wide' : ''].filter(Boolean).join(' ')
   return (
-    <div className={tone ? 'tone-' + tone : ''}>
+    <div className={cls || undefined}>
       <dt>{label}</dt>
-      <dd>{value}</dd>
+      <dd title={typeof value === 'string' ? value : undefined}>{value}</dd>
     </div>
   )
 }
@@ -196,13 +197,15 @@ export default function CombinedDossier() {
         ) : null}
         {dossier.cached ? ' · cached' : ' · fresh'}
       </p>
-      <div className="view-toggle dossier-horizon" role="group" aria-label="Trader horizon">
-        <button type="button" className={horizon !== 'long' ? 'is-on' : ''} onClick={() => setDossierHorizon('day')}>
-          Day
-        </button>
-        <button type="button" className={horizon === 'long' ? 'is-on' : ''} onClick={() => setDossierHorizon('long')}>
-          Long
-        </button>
+      <div className="dossier-horizon">
+        <div className="view-toggle" role="group" aria-label="Trader horizon">
+          <button type="button" className={horizon !== 'long' ? 'is-on' : ''} onClick={() => setDossierHorizon('day')}>
+            Day
+          </button>
+          <button type="button" className={horizon === 'long' ? 'is-on' : ''} onClick={() => setDossierHorizon('long')}>
+            Long
+          </button>
+        </div>
         <span>
           {horizon === 'long'
             ? '5-year daily · 50/200 · trend · demand and supply · ADX'
@@ -339,6 +342,7 @@ export default function CombinedDossier() {
               <Metric label="Squeeze" value={sci.squeeze === true ? 'Yes' : sci.squeeze === false ? 'No' : '—'} />
               <Metric
                 label="Lookback"
+                wide
                 value={
                   sci.periods
                     ? `D${sci.periods.donchian} · R${sci.periods.rvol} · CMF${sci.periods.cmf} · BB(${sci.periods.bb}) · ATR${sci.periods.atr}`
@@ -347,7 +351,7 @@ export default function CombinedDossier() {
               />
               {sci.spark?.length > 1 ? (
                 <div className="dossier-spark">
-                  <Sparkline points={sci.spark} up={sci.spark_up !== false} />
+                  <Sparkline points={sci.spark} up={sci.spark_up !== false} width={280} height={38} />
                 </div>
               ) : null}
             </>
@@ -383,7 +387,7 @@ export default function CombinedDossier() {
               />
               <Metric label="Bias" value={chart.bias || '—'} />
               {Array.isArray(chart.edges) && chart.edges.length ? (
-                <Metric label="Edges" value={chart.edges.slice(0, 6).join(' · ')} />
+                <Metric label="Edges" wide value={chart.edges.slice(0, 6).join(' · ')} />
               ) : null}
               <Metric label="Trend" value={chart.trend || '—'} tone={chart.trend === 'up' ? 'pos' : chart.trend === 'down' ? 'neg' : ''} />
               <Metric
@@ -476,6 +480,7 @@ export default function CombinedDossier() {
               <Metric label="RVOL" value={chart.rvol != null ? chart.rvol.toFixed(1) + '×' : '—'} />
               <Metric
                 label="Lookback"
+                wide
                 value={
                   [
                     chart.periods
@@ -490,7 +495,7 @@ export default function CombinedDossier() {
               />
               {chart.spark?.length > 1 ? (
                 <div className="dossier-spark">
-                  <Sparkline points={chart.spark} up={chart.spark_up !== false} />
+                  <Sparkline points={chart.spark} up={chart.spark_up !== false} width={280} height={38} />
                 </div>
               ) : null}
             </>

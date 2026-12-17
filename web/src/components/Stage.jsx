@@ -61,6 +61,7 @@ export default function Stage() {
             </button>
           ))}
         </div>
+        <ScrollControls targetRef={panelRef} />
       </div>
       <div className="panel" ref={panelRef} aria-live="polite">
         {loading && !board && <p className="empty">Running model…</p>}
@@ -76,7 +77,6 @@ export default function Stage() {
             <p className="empty">No names in this view.</p>
           ))}
       </div>
-      <ScrollControls targetRef={panelRef} />
       <footer className="foot">
         <p>{FOOT[desk] || FOOT.volume}</p>
       </footer>

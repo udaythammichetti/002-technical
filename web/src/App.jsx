@@ -59,7 +59,7 @@ export default function App() {
         <TopBar />
         {watchHome ? null : <Toolbar />}
         {desk === 'watchlist' ? null : <ScanProgress />}
-        {desk === 'watchlist' ? null : <DeskGuide />}
+        {desk === 'watchlist' || mode === 'symbol' ? null : <DeskGuide />}
         <Stage />
       </div>
     </div>

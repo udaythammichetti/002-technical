@@ -72,7 +72,7 @@ export default function Toolbar() {
   const [saving, setSaving] = useState(false)
 
   const hideTf = desk === 'candle' || desk === 'watchlist'
-  const hideScan = desk === 'watchlist'
+  const hideScan = desk === 'watchlist' || mode === 'symbol'
   const tfGroups = tfGroupsForDesk(desk)
   const cached = boardsByDesk?.[desk]
   const selectionStale =
@@ -80,7 +80,7 @@ export default function Toolbar() {
     Boolean(
       !board ||
         (cached &&
-          ((cached.tf && String(cached.tf).toLowerCase() !== String(tf).toLowerCase()) ||
+          ((!hideTf && cached.tf && String(cached.tf).toLowerCase() !== String(tf).toLowerCase()) ||
             (cached.universe && cached.universe !== universe))),
     )
   // Highlight the TF the board actually returned (guards against stale/race UI).
@@ -116,6 +116,11 @@ export default function Toolbar() {
 
   return (
     <div className="chrome-bar">
+      {mode === 'symbol' && (
+        <button type="button" className="chip-btn chrome-back" onClick={backToScan} title="Back to dashboard">
+          ← Dashboard
+        </button>
+      )}
       {!hideTf && tfGroups.length > 0 && (
         <div className="tf-panel" aria-label="Timeframe">
           {tfGroups.map((group) => (
@@ -144,12 +149,8 @@ export default function Toolbar() {
         </div>
       )}
 
+      {!hideScan && (
       <div className="chrome-actions">
-        {mode === 'symbol' && (
-          <button type="button" className="chip-btn" onClick={backToScan} title="Back to dashboard">
-            ← Dashboard
-          </button>
-        )}
         {desk === 'tech' && (
           <details
             className="ind-filter"
@@ -276,6 +277,7 @@ export default function Toolbar() {
         </button>
         )}
       </div>
+      )}
     </div>
   )
 }

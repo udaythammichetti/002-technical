@@ -36,6 +36,20 @@ export default function TopBar() {
     return () => clearTimeout(timer.current)
   }, [query, search, focused, selectedQuery])
 
+  useEffect(() => {
+    function onKey(e) {
+      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const tag = String(document.activeElement?.tagName || '').toLowerCase()
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || document.activeElement?.isContentEditable) return
+        e.preventDefault()
+        inputRef.current?.focus()
+        inputRef.current?.select()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   function pick(item) {
     openSymbol(item)
     setFocused(false)
@@ -100,13 +114,20 @@ export default function TopBar() {
               onBlur={() => {
                 setTimeout(() => setFocused(false), 150)
               }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  setFocused(false)
+                  inputRef.current?.blur()
+                }
+              }}
               placeholder="Search all desks…"
               autoComplete="off"
               aria-label="Search symbol across Volume, Technical, Lab, Chart"
               aria-expanded={showSuggestions ? 'true' : 'false'}
               aria-autocomplete="list"
-              title="Common search · opens combined Volume · Technical · Lab · Chart"
+              title="Common search · opens combined Volume · Technical · Lab · Chart (press /)"
             />
+            {!focused && !query ? <kbd className="command-kbd" aria-hidden="true">/</kbd> : null}
             <button type="submit" title="Open combined signal" aria-label="Search">
               <PlayIcon />
             </button>

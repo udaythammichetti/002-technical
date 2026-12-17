@@ -71,7 +71,7 @@ export function fmtMcap(value) {
   if (value == null || !Number.isFinite(Number(value))) return '—'
   return Number(value).toLocaleString('en-IN', {
     maximumFractionDigits: 1,
-    minimumFractionDigits: 0,
+    minimumFractionDigits: 1,
   })
 }
 

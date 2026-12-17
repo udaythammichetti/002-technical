@@ -479,9 +479,7 @@ export default function WatchlistBoard() {
         <div className="wl-title">
           <h2>{listName}</h2>
           <p>
-            {!ready
-              ? 'Restoring saved list…'
-              : `${stockCount} · stays after quit / reload · only Remove deletes`}
+            {!ready ? 'Restoring saved list…' : stockCount}
             {asOf ? ` · ${asOf}` : ''}
             {loading ? ' · refreshing' : ''}
           </p>
@@ -662,8 +660,18 @@ export default function WatchlistBoard() {
           <table>
             <thead>
               <tr>
-                {COLUMNS.map((col) => (
-                  <th key={col.key} className={(col.key === 'symbol' ? 'stock ' : '') + (col.type === 'num' ? 'num' : '')}>
+                {COLUMNS.map((col) => {
+                  const isRange = ['day', 'week', 'month', 'quarter', 'year', 'y3', 'y5'].includes(col.key)
+                  return (
+                  <th
+                    key={col.key}
+                    className={
+                      (col.key === 'symbol' ? 'stock ' : '') +
+                      (col.type === 'num' && !isRange ? 'num ' : '') +
+                      (isRange ? 'wl-range-col ' : '') +
+                      (col.key === 'year' ? 'wl-span' : '')
+                    }
+                  >
                     <button
                       type="button"
                       className={'sort-btn' + (sortKey === col.key ? ' is-on' : '')}
@@ -673,7 +681,8 @@ export default function WatchlistBoard() {
                       {sortKey === col.key ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''}
                     </button>
                   </th>
-                ))}
+                  )
+                })}
                 <th />
               </tr>
             </thead>
@@ -711,27 +720,11 @@ export default function WatchlistBoard() {
                       </div>
                     </td>
                     <td className="num">{fmtMcap(row.mcap)}</td>
-                    <td>
-                      <RangeCell range={row.day} ltp={row.ltp} />
-                    </td>
-                    <td>
-                      <RangeCell range={row.week} ltp={row.ltp} />
-                    </td>
-                    <td>
-                      <RangeCell range={row.month} ltp={row.ltp} />
-                    </td>
-                    <td>
-                      <RangeCell range={row.quarter} ltp={row.ltp} />
-                    </td>
-                    <td>
-                      <RangeCell range={row.year} ltp={row.ltp} />
-                    </td>
-                    <td>
-                      <RangeCell range={row.y3} ltp={row.ltp} />
-                    </td>
-                    <td>
-                      <RangeCell range={row.y5} ltp={row.ltp} />
-                    </td>
+                    {['day', 'week', 'month', 'quarter', 'year', 'y3', 'y5'].map((key) => (
+                      <td key={key} className={key === 'year' ? 'wl-span' : undefined}>
+                        <RangeCell range={row[key]} ltp={row.ltp} />
+                      </td>
+                    ))}
                     <td>
                       {pendingStock === `${row.symbol}|${row.exchange}` ? (
                         <div className="wl-row-confirm">
@@ -770,7 +763,7 @@ export default function WatchlistBoard() {
         </>
       )}
       <p className="wl-foot">
-        Equal-weight averages. Day is the session move. Week and month are versus the previous completed period. Quarter is about 63 sessions. Year, 3-year, and 5-year are trailing windows versus the close at the start of each window. Research only.
+        Saved in this browser. Only Remove deletes a stock. Day is the session move. Week and month are versus the previous completed period. Quarter is about 63 sessions. Year, 3-year, and 5-year are trailing windows versus the close at the start of each window. Research only.
       </p>
     </div>
   )

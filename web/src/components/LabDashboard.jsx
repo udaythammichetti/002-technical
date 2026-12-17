@@ -6,28 +6,6 @@ export default function LabDashboard() {
 
   const dash = board.dashboard || {}
   const sources = board.chart_sources || []
-  const lab = board.tf_meta?.lab
-  const res = board.tf_meta?.resolution_label
-  const lookback = lab
-    ? [
-        res,
-        `Donchian=${lab.donchian}`,
-        `RVOL=${lab.rvol}`,
-        `CMF=${lab.cmf}`,
-        `BB=${lab.bb}`,
-        `ATR=${lab.atr}`,
-        `break≥${lab.break_rvol}×`,
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    : null
-  const meta = [
-    board.universe_label,
-    board.timeframe_label,
-    board.scanned != null ? `${board.scanned}` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
 
   const tiles = [
     { label: 'Breakout', value: dash.bull_breakout ?? 0, tone: 'pos' },
@@ -41,11 +19,6 @@ export default function LabDashboard() {
 
   return (
     <section className="desk-dash" aria-label="Lab dashboard">
-      <div className="desk-dash-head">
-        <h2 className="desk-dash-title">Lab</h2>
-        <p className="desk-dash-meta">{meta}</p>
-        {lookback ? <p className="desk-dash-meta lookback">{lookback}</p> : null}
-      </div>
       <div className="desk-dash-kpis" role="list">
         {tiles.map((t) => (
           <div key={t.label} className={'desk-dash-kpi' + (t.tone ? ' tone-' + t.tone : '')} role="listitem">

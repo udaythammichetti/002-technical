@@ -109,7 +109,11 @@ export function colsForDesk(desk, tfMeta) {
       { key: 'macd_hist', label: t?.macd != null ? `MACD(${t.macd})` : 'MACD', type: 'num' },
       { key: 'ppo_hist', label: t?.ppo != null ? `PPO(${t.ppo})` : 'PPO', type: 'num' },
       { key: 'sma', label: t?.sma != null ? `SMA(${t.sma})` : 'SMA', type: 'num' },
-      { key: 'sma200', label: t?.sma200 != null ? `50/200(${t.sma200})` : '50/200', type: 'num' },
+      {
+        key: 'sma200',
+        label: t?.sma200 != null && String(t.sma200) !== '50/200' ? `50/200(${t.sma200})` : '50/200',
+        type: 'num',
+      },
       { key: 'ema', label: t?.ema != null ? `EMA(${t.ema})` : 'EMA', type: 'num' },
       { key: 'stoch_k', label: t?.stoch != null ? `Stoch(${t.stoch})` : 'Stoch', type: 'num' },
       { key: 'adx', label: t?.adx != null ? `ADX(${t.adx})` : 'ADX', type: 'num' },

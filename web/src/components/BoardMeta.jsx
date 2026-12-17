@@ -23,7 +23,11 @@ export default function BoardMeta() {
     desk === 'volume' && vol?.pvo != null ? `PVO=${vol.pvo}` : null,
     desk === 'tech' && tech?.rsi != null ? `RSI=${tech.rsi}` : null,
     desk === 'tech' && tech?.ppo != null ? `PPO=${tech.ppo}` : null,
-    desk === 'tech' && tech?.sma200 != null ? `50/200=${tech.sma200}` : null,
+    desk === 'tech' && tech?.sma200 != null
+      ? String(tech.sma200) === '50/200'
+        ? '50/200'
+        : `50/200=${tech.sma200}`
+      : null,
     desk === 'tech' && tech?.aroon != null ? `Aroon=${tech.aroon}` : null,
     desk === 'tech' && tech?.adx != null ? `ADX=${tech.adx}` : null,
     desk === 'sci' && lab?.donchian != null ? `Donchian=${lab.donchian}` : null,
