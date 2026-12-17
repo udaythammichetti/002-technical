@@ -1063,7 +1063,19 @@ def _history_yahoo(
     if not ticker:
         return {"s": "error"}
     interval, span = YAHOO_TF.get(tf_id, ("1d", "1y"))
-    cache_key = (ticker, interval, span)
+    # Daily hist must not reuse an open-session cache after the cash close —
+    # otherwise Candles D windows keep yesterday while Close/Today % show today.
+    if interval == "1d":
+        session_day, session_closed = _cash_session_closed()
+        cache_key = (
+            ticker,
+            interval,
+            span,
+            session_day,
+            "closed" if session_closed else "open",
+        )
+    else:
+        cache_key = (ticker, interval, span)
     with _yahoo_hist_lock:
         cached = _yahoo_hist.get(cache_key)
     if cached is not None:
@@ -1083,10 +1095,28 @@ def _history_yahoo(
     session_date = ""
     if traded:
         session_date = datetime.fromtimestamp(int(traded), tz=timezone.utc).astimezone(IST).strftime("%Y-%m-%d")
-    # Prefer last chart close over regularMarketPrice — meta often lags after the close.
     closes = quote_block.get("close") or []
-    chart_close = next((float(c) for c in reversed(closes) if c is not None), None)
-    session_close = chart_close if chart_close is not None else _num(meta.get("regularMarketPrice"))
+    chart_close = None
+    chart_last_date = ""
+    for i in range(len(times) - 1, -1, -1):
+        if i >= len(closes) or closes[i] is None:
+            continue
+        chart_close = float(closes[i])
+        chart_last_date = (
+            datetime.fromtimestamp(int(times[i]), tz=timezone.utc)
+            .astimezone(IST)
+            .strftime("%Y-%m-%d")
+        )
+        break
+    # Trust the printed daily bar when Yahoo already has today's candle.
+    # If the chart is still on a prior day (common right after the close),
+    # use live meta so Candles can append today's session.
+    if session_date and chart_last_date == session_date and chart_close is not None:
+        session_close = chart_close
+    else:
+        session_close = _num(meta.get("regularMarketPrice"))
+        if session_close is None:
+            session_close = chart_close
     payload_out = {
         "s": "ok",
         "t": times,
@@ -6381,11 +6411,13 @@ def _candle_days_for_session(
         return out
     session_day, closed = _cash_session_closed(moment)
     if not closed:
+        # Live session — keep D/W/M windows on completed days only.
         trimmed = [bar for bar in out if bar["date"] < session_day]
         return trimmed or out
     quote = session or {}
     quote_day = str(quote.get("date") or "")
-    # History already has the finished session day — trust the chart bar.
+    # After the cash close: if Yahoo still has not printed today, append the
+    # session quote so 2D/3D/… include today's final close (matches Close %).
     if out[-1]["date"] == session_day:
         return out
     if out[-1]["date"] < session_day and quote_day == session_day:
@@ -6651,7 +6683,9 @@ CANDLE_FORMULAS = {
         "Daily has 2D plus 3/5/7/12; weekly and monthly use 3/5/7/12 from the same year "
         "folded by calendar week and month. While the cash market is open, today's partial "
         "bar stays out of these windows. After the close, today's candle is included in "
-        "2D/3D/5D/7D/12D and in the current week and month. 2D feeds the 2D↑ filter only."
+        "2D/3D/5D/7D/12D and in the current week and month. After the close, today's "
+        "final session is included in those daily windows (and folds into the current "
+        "week/month). 2D feeds the 2D↑ filter only."
     ),
     "bias": (
         "Bull (e.g. 2/3 greens): window close is at least 0.35% above the first open, at least one "
@@ -6684,7 +6718,7 @@ def build_candle_board(
     presets = _load_universe(universe_id)
     session_day, session_closed = _cash_session_closed()
     cache_key = (
-        "candle-board-v11",
+        "candle-board-v12",
         universe_id,
         session_day,
         "closed" if session_closed else "open",
@@ -7035,11 +7069,11 @@ def _watch_sc_id(symbol: str, exchange: str, given: str) -> str:
     return _watch_sc_index.get((exchange, symbol), "")
 
 
-def _watch_mcap(sc_id: str, exchange: str) -> float | None:
-    """Moneycontrol MKTCAP is already in crore."""
+def _watch_feed(sc_id: str, exchange: str) -> dict:
+    """Moneycontrol cash quote: latest traded price, day range, and market cap."""
     sc_id = (sc_id or "").strip()
     if not sc_id:
-        return None
+        return {}
     markets = ("bse", "nse") if exchange == "BSE" else ("nse", "bse")
     for market in markets:
         url = f"https://priceapi.moneycontrol.com/pricefeed/{market}/equitycash/{quote(sc_id)}"
@@ -7048,11 +7082,16 @@ def _watch_mcap(sc_id: str, exchange: str) -> float | None:
         except (URLError, HTTPError, TimeoutError, OSError, ValueError, json.JSONDecodeError):
             continue
         data = payload.get("data") if isinstance(payload, dict) else None
-        if isinstance(data, dict):
-            mcap = _num(data.get("MKTCAP"))
-            if mcap is not None:
-                return mcap
-    return None
+        if isinstance(data, dict) and (
+            _num(data.get("pricecurrent")) is not None or _num(data.get("MKTCAP")) is not None
+        ):
+            return data
+    return {}
+
+
+def _watch_mcap(sc_id: str, exchange: str) -> float | None:
+    """Moneycontrol MKTCAP is already in crore."""
+    return _num(_watch_feed(sc_id, exchange).get("MKTCAP"))
 
 
 _mcap_cache: dict[tuple[str, str], float] = {}
@@ -7240,9 +7279,29 @@ def _watch_row(item: dict) -> dict:
             day_high = _num(last.get("high")) or _num(last.get("close"))
     name = str(meta.get("longName") or meta.get("shortName") or base["name"] or symbol)
     sc_id = _watch_sc_id(symbol, exchange, str(item.get("sc_id") or ""))
-    mcap = _watch_mcap(sc_id, exchange)
+    feed = _watch_feed(sc_id, exchange)
+    mcap = _num(feed.get("MKTCAP"))
+    live = _num(feed.get("pricecurrent"))
+    if live is not None:
+        price = live
+    live_low = _num(feed.get("LP"))
+    live_high = _num(feed.get("HP"))
+    if live_low is not None:
+        day_low = live_low if day_low is None else min(day_low, live_low)
+    if live_high is not None:
+        day_high = live_high if day_high is None else max(day_high, live_high)
+    quote_at = str(feed.get("lastupd") or "").strip()
+    if not quote_at:
+        traded = _num(meta.get("regularMarketTime"))
+        if traded:
+            quote_at = datetime.fromtimestamp(int(traded), tz=IST).strftime("%Y-%m-%d %H:%M:%S")
 
     today = datetime.now(tz=IST).date()
+    day_chg = _num(feed.get("pricepercentchange"))
+    if day_chg is not None:
+        day_chg = round(day_chg, 2)
+    else:
+        day_chg = _watch_day_chg(meta, bars, price, today)
     week_key = today.isocalendar()[:2]
 
     def in_week(bar: dict) -> bool:
@@ -7299,6 +7358,7 @@ def _watch_row(item: dict) -> dict:
         **base,
         "name": name,
         "ltp": round(price, 2) if price is not None else None,
+        "quote_at": quote_at,
         "added_price": round(added_price, 2) if added_price is not None else None,
         "since_pct": _watch_pct(price, added_price),
         "days": days,
@@ -7306,7 +7366,7 @@ def _watch_row(item: dict) -> dict:
         "day": pack(
             round(day_low, 2) if day_low is not None else None,
             round(day_high, 2) if day_high is not None else None,
-            _watch_day_chg(meta, bars, price, today),
+            day_chg,
         ),
         "week": pack(*_watch_hl(week_bars, day_low, day_high), _watch_pct(price, week_anchor)),
         "month": pack(*_watch_hl(month_bars, day_low, day_high), _watch_pct(price, month_anchor)),
@@ -7318,6 +7378,47 @@ def _watch_row(item: dict) -> dict:
         "spark": spark,
         "spark_up": spark_up,
     }
+
+
+def _watch_live_one(item: dict) -> dict:
+    """Latest traded price only. Skips the 5-year chart."""
+    symbol = re.sub(r"\s+", "", str(item.get("symbol") or "")).upper()
+    exchange = "BSE" if str(item.get("exchange") or "NSE").upper() == "BSE" else "NSE"
+    sc_id = _watch_sc_id(symbol, exchange, str(item.get("sc_id") or ""))
+    feed = _watch_feed(sc_id, exchange)
+    price = _num(feed.get("pricecurrent"))
+    chg = _num(feed.get("pricepercentchange"))
+    low = _num(feed.get("LP"))
+    high = _num(feed.get("HP"))
+    return {
+        "symbol": symbol,
+        "exchange": exchange,
+        "ltp": round(price, 2) if price is not None else None,
+        "day_chg": round(chg, 2) if chg is not None else None,
+        "day_low": round(low, 2) if low is not None else None,
+        "day_high": round(high, 2) if high is not None else None,
+        "quote_at": str(feed.get("lastupd") or "").strip(),
+    }
+
+
+def build_watch_live(items: list) -> dict:
+    """Latest traded prices for the names already on a watchlist."""
+    clean = [item for item in items[:_WATCH_MAX] if isinstance(item, dict)]
+    rows: list[dict | None] = [None] * len(clean)
+    if clean:
+        workers = min(8, max(1, len(clean)))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = {pool.submit(_watch_live_one, item): idx for idx, item in enumerate(clean)}
+            for future in as_completed(futures):
+                idx = futures[future]
+                try:
+                    rows[idx] = future.result()
+                except (URLError, HTTPError, TimeoutError, OSError, ValueError, RuntimeError):
+                    rows[idx] = {
+                        "symbol": str(clean[idx].get("symbol") or ""),
+                        "exchange": str(clean[idx].get("exchange") or "NSE"),
+                    }
+    return {"as_of": _ist_stamp(), "rows": [row for row in rows if row]}
 
 
 def build_watchlist(items: list) -> dict:
@@ -7396,7 +7497,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
-        if parsed.path not in {"/api/watchlist", "/api/mcap"}:
+        if parsed.path not in {"/api/watchlist", "/api/watchlist/live", "/api/mcap"}:
             self._send(404, b"Not found", "text/plain; charset=utf-8")
             return
         try:
@@ -7420,6 +7521,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if parsed.path == "/api/mcap":
                 self._json(build_mcap_lookup(items))
+            elif parsed.path == "/api/watchlist/live":
+                self._json(build_watch_live(items))
             else:
                 self._json(build_watchlist(items))
         except (URLError, HTTPError, TimeoutError, OSError, ValueError, RuntimeError) as exc:

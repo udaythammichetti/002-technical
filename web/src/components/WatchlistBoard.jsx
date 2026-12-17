@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { fetchWatchlist, searchSymbols } from '../api'
-import { useDesk } from '../store'
+import { fetchWatchLive, fetchWatchlist, searchSymbols } from '../api'
 import { downloadCsv, fmtNum, shortCompany, sortRowsBy } from '../utils'
 import { useWatchlist } from '../watchlistStore'
 import Sparkline from './Sparkline'
@@ -132,7 +131,6 @@ function RangeCell({ range, ltp }) {
 const COLUMNS = [
   { key: 'symbol', label: 'Stock', type: 'text' },
   { key: 'spark', label: '3M', type: 'text' },
-  { key: 'ltp', label: 'LTP', type: 'num' },
   { key: 'since_pct', label: 'Since added', type: 'num' },
   { key: 'mcap', label: 'MCAP Cr', type: 'num' },
   { key: 'day', label: 'Day H/L', type: 'num' },
@@ -143,6 +141,74 @@ const COLUMNS = [
   { key: 'y3', label: '3Y H/L', type: 'num' },
   { key: 'y5', label: '5Y H/L', type: 'num' },
 ]
+
+function trendlyneUrl(symbol) {
+  return `https://trendlyne.com/equity/${encodeURIComponent(String(symbol || '').trim())}/x/`
+}
+
+function cashSessionOpen(now = new Date()) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(now)
+      .map((part) => [part.type, part.value]),
+  )
+  if (parts.weekday === 'Sat' || parts.weekday === 'Sun') return false
+  const minutes = Number(parts.hour) * 60 + Number(parts.minute)
+  return minutes >= 9 * 60 + 15 && minutes <= 15 * 60 + 30
+}
+
+function retargetPct(chg, oldPrice, newPrice) {
+  if (chg == null || oldPrice == null || !Number(oldPrice) || newPrice == null) return chg
+  const anchor = Number(oldPrice) / (1 + Number(chg) / 100)
+  if (!anchor) return chg
+  return Math.round(((Number(newPrice) - anchor) / anchor) * 10000) / 100
+}
+
+function widenRange(range, low, high, oldPrice, newPrice, chg) {
+  if (!range) return range
+  let lo = range.low
+  let hi = range.high
+  for (const n of [low, high, newPrice]) {
+    if (n == null || Number.isNaN(Number(n))) continue
+    const value = Number(n)
+    if (lo == null || value < lo) lo = value
+    if (hi == null || value > hi) hi = value
+  }
+  return {
+    ...range,
+    low: lo,
+    high: hi,
+    chg: chg != null ? chg : retargetPct(range.chg, oldPrice, newPrice),
+  }
+}
+
+function applyLive(rows, quotes) {
+  const byKey = new Map((quotes || []).map((quote) => [`${quote.symbol}|${quote.exchange}`, quote]))
+  return (rows || []).map((row) => {
+    const quote = byKey.get(`${row.symbol}|${row.exchange}`)
+    if (!quote || quote.ltp == null) return row
+    const previous = row.ltp
+    return {
+      ...row,
+      ltp: quote.ltp,
+      quote_at: quote.quote_at || row.quote_at,
+      since_pct: retargetPct(row.since_pct, previous, quote.ltp),
+      day: widenRange(row.day, quote.day_low, quote.day_high, previous, quote.ltp, quote.day_chg),
+      week: widenRange(row.week, quote.day_low, quote.day_high, previous, quote.ltp),
+      month: widenRange(row.month, quote.day_low, quote.day_high, previous, quote.ltp),
+      quarter: widenRange(row.quarter, quote.day_low, quote.day_high, previous, quote.ltp),
+      year: widenRange(row.year, quote.day_low, quote.day_high, previous, quote.ltp),
+      y3: widenRange(row.y3, quote.day_low, quote.day_high, previous, quote.ltp),
+      y5: widenRange(row.y5, quote.day_low, quote.day_high, previous, quote.ltp),
+    }
+  })
+}
 
 function rangeCsv(range) {
   if (!range) return ['', '', '']
@@ -209,7 +275,6 @@ export default function WatchlistBoard() {
   const add = useWatchlist((s) => s.add)
   const remove = useWatchlist((s) => s.remove)
   const hydrate = useWatchlist((s) => s.hydrate)
-  const openSymbol = useDesk((s) => s.openSymbol)
   const active = lists.find((list) => list.id === activeId) || lists[0]
   const items = active?.items || []
 
@@ -229,6 +294,8 @@ export default function WatchlistBoard() {
   const [sortKey, setSortKey] = useState(null)
   const [sortDir, setSortDir] = useState('desc')
   const timer = useRef(null)
+  const loadingRef = useRef(false)
+  loadingRef.current = loading
 
   const identity = `${active?.id || ''}\n${items
     .map((item) => `${item.symbol}|${item.exchange}|${item.added_on}`)
@@ -280,6 +347,27 @@ export default function WatchlistBoard() {
     // identity + nonce cover the list. hydrate only fills saved prices.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [identity, nonce])
+
+  useEffect(() => {
+    if (!items.length) return undefined
+    let stop = false
+    const timerId = setInterval(() => {
+      if (stop || loadingRef.current || document.hidden || !cashSessionOpen()) return
+      fetchWatchLive(items)
+        .then((data) => {
+          if (stop) return
+          setRows((prev) => applyLive(prev, data.rows || []))
+          if (data.as_of) setAsOf(data.as_of)
+        })
+        .catch(() => {})
+    }, 15000)
+    return () => {
+      stop = true
+      clearInterval(timerId)
+    }
+    // identity changes when the saved list changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [identity])
 
   useEffect(() => {
     clearTimeout(timer.current)
@@ -591,26 +679,21 @@ export default function WatchlistBoard() {
             </thead>
             <tbody>
               {ordered.map((row) => {
-                const dayTone = toneOf(row.day?.chg)
+                const label = shortCompany(row.name) || row.symbol
                 return (
                   <tr key={`${row.symbol}|${row.exchange}`}>
                     <td className="stock-cell">
-                      <button
-                        type="button"
-                        className="wl-stock"
-                        onClick={() =>
-                          openSymbol({
-                            nse: row.symbol,
-                            name: row.name,
-                            sc_id: row.sc_id || '',
-                            exchange: row.exchange,
-                          })
-                        }
-                        title="Open combined signal"
-                      >
-                        <span className="stock-sym">{row.symbol}</span>
-                        {row.name ? <span className="stock-name">{shortCompany(row.name)}</span> : null}
-                      </button>
+                      <div className="wl-stock">
+                        <a
+                          className="stock-name"
+                          href={trendlyneUrl(row.symbol)}
+                          target="_blank"
+                          rel="noreferrer"
+                          title={row.error ? `${row.symbol} · ${row.error}` : `Open ${row.symbol} on Trendlyne`}
+                        >
+                          {label}
+                        </a>
+                      </div>
                     </td>
                     <td className="spark-cell">
                       {row.error ? (
@@ -619,17 +702,6 @@ export default function WatchlistBoard() {
                         </span>
                       ) : (
                         <Sparkline points={row.spark} up={row.spark_up !== false && (row.m3_pct == null || row.m3_pct >= 0)} width={88} height={28} />
-                      )}
-                    </td>
-                    <td className={dayTone}>
-                      {row.ltp != null ? (
-                        fmtNum(row.ltp)
-                      ) : row.error ? (
-                        <span className="wl-missing" title={row.error}>
-                          {String(row.error).length > 32 ? 'No quote' : row.error}
-                        </span>
-                      ) : (
-                        '—'
                       )}
                     </td>
                     <td className={toneOf(row.since_pct)}>

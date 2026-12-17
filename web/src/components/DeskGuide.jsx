@@ -112,7 +112,7 @@ const GUIDES = {
       { id: 'Turn', tip: '↑N = month weak (≤−2) while days recover · ↓N = month strong (≥+2) while days roll over · strength 1…3 · not in Score.' },
       { id: 'Turn↑ · Turn↓', tip: 'Filter bull / bear turnaround rows.' },
       { id: '2D', tip: 'Last 2 completed daily candles. Today is included after the cash market closes. Used by the 2D↑ filter. Not part of Score ±N/12.' },
-      { id: '3D · 5D · 7D · 12D', tip: 'Last 3, 5, 7, and 12 daily candles. While the market is open these stay on completed days. After the close, today is included.' },
+      { id: '3D · 5D · 7D · 12D', tip: 'Last 3, 5, 7, and 12 daily candles. While the market is open these stay on completed days only. After 15:30 IST, today’s final close is included in D windows (and the current week/month fold).' },
       { id: '3W · 5W · 7W · 12W', tip: 'Calendar weeks built from the daily bars. This week stays even if it is unfinished.' },
       { id: '3M · 5M · 7M · 12M', tip: 'Calendar months built from the daily bars. This month stays even if it is unfinished.' },
       { id: 'D · W · M', tip: 'Horizon lean · ↑ when ≥3 of 4 windows on that horizon are Bull · ↓ for Bear · · for Flat.' },

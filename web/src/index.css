@@ -2259,22 +2259,22 @@ p.empty {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 6px;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  cursor: pointer;
-  text-align: left;
-  color: inherit;
 }
 
 .wl-stock .stock-name {
-  flex-basis: 100%;
-  max-width: 120px;
+  max-width: 168px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--muted);
-  font-size: 11px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.wl-stock .stock-name:hover {
+  color: var(--accent);
+  text-decoration: underline;
 }
 
 .wl-ex-tag {

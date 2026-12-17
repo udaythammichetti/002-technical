@@ -98,6 +98,22 @@ export function fetchMcaps(items, signal) {
   })
 }
 
+/** Latest traded price for names already on a watchlist. */
+export function fetchWatchLive(items, signal) {
+  return getJson('/api/watchlist/live', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      items: (items || []).map((item) => ({
+        symbol: item.symbol,
+        exchange: item.exchange || 'NSE',
+        sc_id: item.sc_id || '',
+      })),
+    }),
+    signal,
+  })
+}
+
 export function fetchWatchlist(items, signal) {
   return getJson('/api/watchlist', {
     method: 'POST',

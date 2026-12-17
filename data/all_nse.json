@@ -114,7 +114,7 @@
 "bse": "",
 "isin": "INE619I01012",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "AME02"
@@ -582,7 +582,7 @@
 "bse": "",
 "isin": "INE366C01021",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "LNP"
@@ -1290,7 +1290,7 @@
 "bse": "",
 "isin": "INE642Z01026",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "AI70"
@@ -1314,7 +1314,7 @@
 "bse": "",
 "isin": "INE542B01011",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "AI29"
@@ -2118,7 +2118,7 @@
 "bse": "",
 "isin": "INE416A01051",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "SAB"
@@ -2238,7 +2238,7 @@
 "bse": "",
 "isin": "INE298I01015",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "AA13"
@@ -3408,6 +3408,18 @@
 "sc_id": "IM01"
 },
 {
+"id": "BAJAJNIV",
+"label": "Bajaj Nivesh Limited",
+"nse": "BAJAJNIV",
+"bse": "",
+"isin": "INE288A01013",
+"exchange": "NSE",
+"series": "EQ",
+"industry": "",
+"group": "",
+"sc_id": "MS01"
+},
+{
 "id": "BAJAJST",
 "label": "Bajaj Steel Industries Limited",
 "nse": "BAJAJST",
@@ -3486,7 +3498,7 @@
 "bse": "",
 "isin": "INE618N01022",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "TAR"
@@ -3498,7 +3510,7 @@
 "bse": "",
 "isin": "INE875R01011",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "NPM01"
@@ -4386,7 +4398,7 @@
 "bse": "",
 "isin": "INE372E01025",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "BK"
@@ -4530,7 +4542,7 @@
 "bse": "",
 "isin": "INE657B01025",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "BCI02"
@@ -4650,10 +4662,10 @@
 "bse": "",
 "isin": "INE489D01011",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
-"sc_id": ""
+"sc_id": "BAP"
 },
 {
 "id": "BODALCHEM",
@@ -5034,7 +5046,7 @@
 "bse": "",
 "isin": "INE817H01022",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "BC13"
@@ -5082,7 +5094,7 @@
 "bse": "",
 "isin": "INE526B01014",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "CS15"
@@ -6342,7 +6354,7 @@
 "bse": "",
 "isin": "INE203Y01012",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "SME03"
@@ -6396,6 +6408,18 @@
 "sc_id": "CCI:US"
 },
 {
+"id": "CRYSTALCP",
+"label": "Crystal Crop Protection Limited",
+"nse": "CRYSTALCP",
+"bse": "",
+"isin": "INE101P01016",
+"exchange": "NSE",
+"series": "EQ",
+"industry": "",
+"group": "",
+"sc_id": "CCP02"
+},
+{
 "id": "CSBBANK",
 "label": "CSB Bank Limited",
 "nse": "CSBBANK",
@@ -6438,7 +6462,7 @@
 "bse": "",
 "isin": "INE627H01017",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "CTE"
@@ -6510,7 +6534,7 @@
 "bse": "",
 "isin": "INE278G01037",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "CMI01"
@@ -6570,7 +6594,7 @@
 "bse": "",
 "isin": "INE928C01010",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "DIK"
@@ -6774,7 +6798,7 @@
 "bse": "",
 "isin": "INE0A1101019",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "DCI16041"
@@ -7326,7 +7350,7 @@
 "bse": "",
 "isin": "INE731U01028",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "BVX"
@@ -7506,7 +7530,7 @@
 "bse": "",
 "isin": "INE0JHH01011",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "DA03"
@@ -8304,6 +8328,18 @@
 "sc_id": "E11"
 },
 {
+"id": "ENCUBE",
+"label": "Encube Ethicals Limited",
+"nse": "ENCUBE",
+"bse": "",
+"isin": "INE302V01026",
+"exchange": "NSE",
+"series": "EQ",
+"industry": "",
+"group": "",
+"sc_id": "EEL04"
+},
+{
 "id": "ENDURANCE",
 "label": "Endurance Technologies Limited",
 "nse": "ENDURANCE",
@@ -8370,7 +8406,7 @@
 "bse": "",
 "isin": "INE2WCT01016",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "EBP"
@@ -9108,6 +9144,18 @@
 "sc_id": "PF13"
 },
 {
+"id": "FOODLINK",
+"label": "Foodlink F&B Holdings (India) Limited",
+"nse": "FOODLINK",
+"bse": "",
+"isin": "INE0PJD01021",
+"exchange": "NSE",
+"series": "EQ",
+"industry": "",
+"group": "",
+"sc_id": "FFH"
+},
+{
 "id": "FOODSIN",
 "label": "Foods & Inns Limited",
 "nse": "FOODSIN",
@@ -9690,7 +9738,7 @@
 "bse": "",
 "isin": "INE947T01022",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "GIC11"
@@ -10278,7 +10326,7 @@
 "bse": "",
 "isin": "INE705X01026",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "ATI03"
@@ -10764,6 +10812,18 @@
 "sc_id": "GTB01"
 },
 {
+"id": "GUJVICTORY",
+"label": "Gujarat Victory Forgings Limited",
+"nse": "GUJVICTORY",
+"bse": "",
+"isin": "INE2CH301028",
+"exchange": "NSE",
+"series": "EQ",
+"industry": "",
+"group": "",
+"sc_id": "GVFL"
+},
+{
 "id": "GULFOILLUB",
 "label": "Gulf Oil Lubricants India Limited",
 "nse": "GULFOILLUB",
@@ -10782,7 +10842,7 @@
 "bse": "",
 "isin": "INE586G01017",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "SP36"
@@ -10878,7 +10938,7 @@
 "bse": "",
 "isin": "INE115S01010",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "HALDE53985"
@@ -10902,7 +10962,7 @@
 "bse": "",
 "isin": "INE320X01016",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "SMS"
@@ -10938,7 +10998,7 @@
 "bse": "",
 "isin": "INE626Z01029",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "GI26"
@@ -11256,6 +11316,18 @@
 "sc_id": "HEG"
 },
 {
+"id": "HEGRAPHITE",
+"label": "HEG Limited",
+"nse": "HEGRAPHITE",
+"bse": "",
+"isin": "INE0Y9J01020",
+"exchange": "NSE",
+"series": "EQ",
+"industry": "",
+"group": "",
+"sc_id": "H07"
+},
+{
 "id": "HEIDELBERG",
 "label": "HeidelbergCement India Limited",
 "nse": "HEIDELBERG",
@@ -11382,7 +11454,7 @@
 "bse": "",
 "isin": "INE548A01028",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "HFC"
@@ -11578,18 +11650,6 @@
 "industry": "",
 "group": "",
 "sc_id": "HL"
-},
-{
-"id": "HINDWAREAP",
-"label": "Hindware Home Innovation Limited",
-"nse": "HINDWAREAP",
-"bse": "",
-"isin": "INE05AN01011",
-"exchange": "NSE",
-"series": "EQ",
-"industry": "",
-"group": "",
-"sc_id": "SHIL54290"
 },
 {
 "id": "HINDZINC",
@@ -11946,7 +12006,7 @@
 "bse": "",
 "isin": "INE613B01010",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "ICD"
@@ -12744,6 +12804,18 @@
 "sc_id": "BI26"
 },
 {
+"id": "INFINIUM",
+"label": "Infinium Pharmachem Limited",
+"nse": "INFINIUM",
+"bse": "",
+"isin": "INE0MRE01011",
+"exchange": "NSE",
+"series": "BE",
+"industry": "",
+"group": "",
+"sc_id": "IP11"
+},
+{
 "id": "INFOBEAN",
 "label": "InfoBeans Technologies Limited",
 "nse": "INFOBEAN",
@@ -12888,6 +12960,18 @@
 "sc_id": "AF29"
 },
 {
+"id": "INTEGRIS",
+"label": "Integris Medtech Limited",
+"nse": "INTEGRIS",
+"bse": "",
+"isin": "INE05GT01023",
+"exchange": "NSE",
+"series": "EQ",
+"industry": "",
+"group": "",
+"sc_id": "IML03"
+},
+{
 "id": "INTELLECT",
 "label": "Intellect Design Arena Limited",
 "nse": "INTELLECT",
@@ -12916,7 +13000,7 @@
 "label": "Interarch Building Solutions Limited",
 "nse": "INTERARCH",
 "bse": "",
-"isin": "INE00M901018",
+"isin": "INE00M901026",
 "exchange": "NSE",
 "series": "EQ",
 "industry": "",
@@ -13746,7 +13830,7 @@
 "bse": "",
 "isin": "INE2OD001016",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "SCE"
@@ -14226,7 +14310,7 @@
 "bse": "",
 "isin": "INE314G01014",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "KF02"
@@ -14358,7 +14442,7 @@
 "bse": "",
 "isin": "INE138C01024",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "KCI01"
@@ -14392,9 +14476,9 @@
 "label": "Kapston Services Limited",
 "nse": "KAPSTON",
 "bse": "",
-"isin": "INE542Z01028",
+"isin": "INE542Z01036",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "KFM"
@@ -14718,7 +14802,7 @@
 "bse": "",
 "isin": "INE029L01018",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "KIC02"
@@ -14946,7 +15030,7 @@
 "bse": "",
 "isin": "INE157H01023",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "KMS"
@@ -15054,7 +15138,7 @@
 "bse": "",
 "isin": "INE419A01022",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "KSC"
@@ -15318,7 +15402,7 @@
 "bse": "",
 "isin": "INE0ATZ01017",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "KLS"
@@ -15552,18 +15636,6 @@
 "sc_id": "LMC"
 },
 {
-"id": "LAL",
-"label": "Lorenzini Apparels Limited",
-"nse": "LAL",
-"bse": "",
-"isin": "INE740X01023",
-"exchange": "NSE",
-"series": "BE",
-"industry": "",
-"group": "",
-"sc_id": "LAL"
-},
-{
 "id": "LALITHAA",
 "label": "Lalithaa Jewellery Mart Limited",
 "nse": "LALITHAA",
@@ -15618,7 +15690,7 @@
 "bse": "",
 "isin": "INE572G01025",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "DBS"
@@ -16314,7 +16386,7 @@
 "bse": "",
 "isin": "INE933A01014",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "LL02"
@@ -16464,6 +16536,18 @@
 "sc_id": "BM05"
 },
 {
+"id": "MAHACOAL",
+"label": "Mahanadi Coalfields Limited",
+"nse": "MAHACOAL",
+"bse": "",
+"isin": "INE03K401026",
+"exchange": "NSE",
+"series": "EQ",
+"industry": "",
+"group": "",
+"sc_id": "MCL10"
+},
+{
 "id": "MAHAPEXLTD",
 "label": "Maha Rashtra Apex Corporation Limited",
 "nse": "MAHAPEXLTD",
@@ -16534,18 +16618,6 @@
 "industry": "",
 "group": "",
 "sc_id": "ML12"
-},
-{
-"id": "MAHSCOOTER",
-"label": "Maharashtra Scooters Limited",
-"nse": "MAHSCOOTER",
-"bse": "",
-"isin": "INE288A01013",
-"exchange": "NSE",
-"series": "EQ",
-"industry": "",
-"group": "",
-"sc_id": "MS01"
 },
 {
 "id": "MAHSEAMLES",
@@ -16674,7 +16746,7 @@
 "bse": "",
 "isin": "INE824Q01011",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "MS24"
@@ -17028,6 +17100,18 @@
 "sc_id": "MT02"
 },
 {
+"id": "MATANGI",
+"label": "Matangi Rubber Limited",
+"nse": "MATANGI",
+"bse": "",
+"isin": "INE1DHT01017",
+"exchange": "NSE",
+"series": "BE",
+"industry": "",
+"group": "",
+"sc_id": "MRL01"
+},
+{
 "id": "MATRIMONY",
 "label": "Matrimony.Com Limited",
 "nse": "MATRIMONY",
@@ -17358,7 +17442,7 @@
 "bse": "",
 "isin": "INE650G01029",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "MP18"
@@ -17574,7 +17658,7 @@
 "bse": "",
 "isin": "INE097E01028",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "ME10"
@@ -17694,7 +17778,7 @@
 "bse": "",
 "isin": "INE588G01021",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "M04"
@@ -17802,7 +17886,7 @@
 "bse": "",
 "isin": "INE737D01021",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "MM05"
@@ -17964,6 +18048,18 @@
 "sc_id": "ML17"
 },
 {
+"id": "MONOMARK",
+"label": "Monomark Engineering (India) Limited",
+"nse": "MONOMARK",
+"bse": "",
+"isin": "INE1WHW01011",
+"exchange": "NSE",
+"series": "BE",
+"industry": "",
+"group": "",
+"sc_id": "MEI06"
+},
+{
 "id": "MONTECARLO",
 "label": "Monte Carlo Fashions Limited",
 "nse": "MONTECARLO",
@@ -17974,6 +18070,18 @@
 "industry": "",
 "group": "",
 "sc_id": "MC19"
+},
+{
+"id": "MONTEIL",
+"label": "MONTEIL LIMITED",
+"nse": "MONTEIL",
+"bse": "",
+"isin": "INE740X01023",
+"exchange": "NSE",
+"series": "BE",
+"industry": "",
+"group": "",
+"sc_id": "LA01"
 },
 {
 "id": "MOREPENLAB",
@@ -18054,7 +18162,7 @@
 "bse": "",
 "isin": "INE493H01014",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "MS22"
@@ -18106,6 +18214,18 @@
 "industry": "",
 "group": "",
 "sc_id": "MRF"
+},
+{
+"id": "MROTEK",
+"label": "MRO-TEK Networks Limited",
+"nse": "MROTEK",
+"bse": "",
+"isin": "INE398B01018",
+"exchange": "NSE",
+"series": "EQ",
+"industry": "",
+"group": "",
+"sc_id": "MRO"
 },
 {
 "id": "MRPL",
@@ -18390,7 +18510,7 @@
 "bse": "",
 "isin": "INE741A01011",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "MPC01"
@@ -18558,7 +18678,7 @@
 "bse": "",
 "isin": "INE166R01015",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": ""
@@ -18774,7 +18894,7 @@
 "bse": "",
 "isin": "INE553C01016",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "NEC01"
@@ -19134,7 +19254,7 @@
 "bse": "",
 "isin": "INE395U01014",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "NSL04"
@@ -19170,7 +19290,7 @@
 "bse": "",
 "isin": "INE326T01011",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "NII03"
@@ -19656,6 +19776,18 @@
 "sc_id": "GT06"
 },
 {
+"id": "OLIL",
+"label": "Oneclick Logistics India Limited",
+"nse": "OLIL",
+"bse": "",
+"isin": "INE0OPS01011",
+"exchange": "NSE",
+"series": "BE",
+"industry": "",
+"group": "",
+"sc_id": "OLL02"
+},
+{
 "id": "OMAXAUTO",
 "label": "Omax Autos Limited",
 "nse": "OMAXAUTO",
@@ -19878,7 +20010,7 @@
 "bse": "",
 "isin": "INE215B01022",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "CI27"
@@ -20070,7 +20202,7 @@
 "bse": "",
 "isin": "INE749B01020",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "OL02"
@@ -20286,7 +20418,7 @@
 "bse": "",
 "isin": "INE04LG01015",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "PP36"
@@ -21846,7 +21978,7 @@
 "bse": "",
 "isin": "INE0FMW01018",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "QMA"
@@ -22042,6 +22174,18 @@
 "industry": "",
 "group": "",
 "sc_id": "RCM03"
+},
+{
+"id": "RAJCC",
+"label": "Raj Consumer Care Limited",
+"nse": "RAJCC",
+"bse": "",
+"isin": "INE294G01026",
+"exchange": "NSE",
+"series": "EQ",
+"industry": "",
+"group": "",
+"sc_id": "ROM01"
 },
 {
 "id": "RAJMET",
@@ -22314,7 +22458,7 @@
 "bse": "",
 "isin": "INE301A01014",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "R"
@@ -22374,7 +22518,7 @@
 "bse": "",
 "isin": "INE0PEQ01016",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "RJL"
@@ -22866,7 +23010,7 @@
 "bse": "",
 "isin": "INE012Q01039",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "RD03"
@@ -22906,18 +23050,6 @@
 "industry": "",
 "group": "",
 "sc_id": "R03"
-},
-{
-"id": "ROML",
-"label": "Raj Oil Mills Limited",
-"nse": "ROML",
-"bse": "",
-"isin": "INE294G01026",
-"exchange": "NSE",
-"series": "EQ",
-"industry": "",
-"group": "",
-"sc_id": "ROM01"
 },
 {
 "id": "ROSSARI",
@@ -23598,7 +23730,7 @@
 "bse": "",
 "isin": "INE170V01027",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "STE02"
@@ -24450,7 +24582,7 @@
 "bse": "",
 "isin": "INE967B01028",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "SG02"
@@ -24510,7 +24642,7 @@
 "bse": "",
 "isin": "INE640C01011",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "SA03"
@@ -25182,7 +25314,7 @@
 "bse": "",
 "isin": "INE529F01035",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "SF22"
@@ -25438,6 +25570,18 @@
 "industry": "",
 "group": "",
 "sc_id": "S14"
+},
+{
+"id": "SKCIL",
+"label": "Shri Keshav Cements and Infra Limited",
+"nse": "SKCIL",
+"bse": "",
+"isin": "INE260E01014",
+"exchange": "NSE",
+"series": "EQ",
+"industry": "",
+"group": "",
+"sc_id": "KU"
 },
 {
 "id": "SKFINDIA",
@@ -25816,7 +25960,7 @@
 "label": "S. P. Apparels Limited",
 "nse": "SPAL",
 "bse": "",
-"isin": "INE212I01016",
+"isin": "INE212I01024",
 "exchange": "NSE",
 "series": "EQ",
 "industry": "",
@@ -25882,6 +26026,18 @@
 "industry": "",
 "group": "",
 "sc_id": "SEI06"
+},
+{
+"id": "SPECTSTM",
+"label": "Spectrum Talent Management Limited",
+"nse": "SPECTSTM",
+"bse": "",
+"isin": "INE0OL001018",
+"exchange": "NSE",
+"series": "EQ",
+"industry": "",
+"group": "",
+"sc_id": "STM03"
 },
 {
 "id": "SPELS",
@@ -25986,7 +26142,7 @@
 "bse": "",
 "isin": "INE099F01013",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "S18"
@@ -26034,7 +26190,7 @@
 "bse": "",
 "isin": "INE009C01019",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "BWP"
@@ -26802,7 +26958,7 @@
 "bse": "",
 "isin": "INE460D01038",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "ST11"
@@ -27036,13 +27192,25 @@
 "sc_id": "PS14"
 },
 {
+"id": "SWARA",
+"label": "Swara Baby Products Limited",
+"nse": "SWARA",
+"bse": "",
+"isin": "INE1CDT01026",
+"exchange": "NSE",
+"series": "EQ",
+"industry": "",
+"group": "",
+"sc_id": "SBP05"
+},
+{
 "id": "SWARAJ",
 "label": "Swaraj Suiting Limited",
 "nse": "SWARAJ",
 "bse": "",
 "isin": "INE0GMR01016",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "SE"
@@ -27246,7 +27414,7 @@
 "bse": "",
 "isin": "INE142I01023",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "TS09"
@@ -27286,6 +27454,18 @@
 "industry": "",
 "group": "",
 "sc_id": "TAA"
+},
+{
+"id": "TANFACIND",
+"label": "Tanfac Industries Limited",
+"nse": "TANFACIND",
+"bse": "",
+"isin": "INE639B01023",
+"exchange": "NSE",
+"series": "EQ",
+"industry": "",
+"group": "",
+"sc_id": "TI02"
 },
 {
 "id": "TANLA",
@@ -27762,7 +27942,7 @@
 "bse": "",
 "isin": "INE390D01011",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "TTC01"
@@ -27774,7 +27954,7 @@
 "bse": "",
 "isin": "INE482B01010",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "TS14"
@@ -27978,7 +28158,7 @@
 "bse": "",
 "isin": "INE480M01011",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "TSI01"
@@ -28018,6 +28198,18 @@
 "industry": "",
 "group": "",
 "sc_id": "TC15"
+},
+{
+"id": "TIERAMET",
+"label": "Tieramet Limited",
+"nse": "TIERAMET",
+"bse": "",
+"isin": "INE2S5801018",
+"exchange": "NSE",
+"series": "BE",
+"industry": "",
+"group": "",
+"sc_id": "TL05"
 },
 {
 "id": "TIGERLOGS",
@@ -28224,6 +28416,18 @@
 "sc_id": "TMB"
 },
 {
+"id": "TMCINDIA",
+"label": "TMC Transformers (India) Limited",
+"nse": "TMCINDIA",
+"bse": "",
+"isin": "INE1EKW01013",
+"exchange": "NSE",
+"series": "EQ",
+"industry": "",
+"group": "",
+"sc_id": "TTI02"
+},
+{
 "id": "TMCV",
 "label": "Tata Motors Limited",
 "nse": "TMCV",
@@ -28290,7 +28494,7 @@
 "bse": "",
 "isin": "INE932C01012",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "TPI01"
@@ -28350,7 +28554,7 @@
 "bse": "",
 "isin": "INE336X01012",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "ADG01"
@@ -28474,6 +28678,18 @@
 "industry": "",
 "group": "",
 "sc_id": "TFS02"
+},
+{
+"id": "TRAVELPLUS",
+"label": "Travelstack Tech Limited",
+"nse": "TRAVELPLUS",
+"bse": "",
+"isin": "INE077301021",
+"exchange": "NSE",
+"series": "EQ",
+"industry": "",
+"group": "",
+"sc_id": "TTL05"
 },
 {
 "id": "TREEHOUSE",
@@ -28614,7 +28830,7 @@
 "bse": "",
 "isin": "INE615R01029",
 "exchange": "NSE",
-"series": "EQ",
+"series": "BE",
 "industry": "",
 "group": "",
 "sc_id": "DF10"
@@ -28992,18 +29208,6 @@
 "sc_id": "UMI02"
 },
 {
-"id": "UMIYA-MRO",
-"label": "UMIYA BUILDCON LIMITED",
-"nse": "UMIYA-MRO",
-"bse": "",
-"isin": "INE398B01018",
-"exchange": "NSE",
-"series": "EQ",
-"industry": "",
-"group": "",
-"sc_id": "MRO"
-},
-{
 "id": "UNICHEMLAB",
 "label": "Unichem Laboratories Limited",
 "nse": "UNICHEMLAB",
@@ -29166,7 +29370,7 @@
 "bse": "",
 "isin": "INE562X01013",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "UI18"
@@ -29430,7 +29634,7 @@
 "bse": "",
 "isin": "INE0JWS01017",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "VLL"
@@ -29646,7 +29850,7 @@
 "bse": "",
 "isin": "INE232E01013",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "",
 "group": "",
 "sc_id": "H03"
@@ -29764,7 +29968,7 @@
 "label": "VARVEE GLOBAL LIMITED",
 "nse": "VGL",
 "bse": "",
-"isin": "INE273D01027",
+"isin": "INE273D01035",
 "exchange": "NSE",
 "series": "EQ",
 "industry": "",

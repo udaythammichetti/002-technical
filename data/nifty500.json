@@ -1776,18 +1776,6 @@
 "sc_id": "DRL"
 },
 {
-"id": "DUMMYHEG",
-"label": "Dummy HEG Ltd.",
-"nse": "DUMMYHEG",
-"bse": "",
-"isin": "DUM545A01024",
-"exchange": "NSE",
-"series": "EQ",
-"industry": "Capital Goods",
-"group": "",
-"sc_id": ""
-},
-{
 "id": "EIDPARRY",
 "label": "E.I.D. Parry (India) Ltd.",
 "nse": "EIDPARRY",
@@ -2442,7 +2430,7 @@
 "bse": "",
 "isin": "INE548A01028",
 "exchange": "NSE",
-"series": "BE",
+"series": "EQ",
 "industry": "Telecommunication",
 "group": "",
 "sc_id": "HFC"
