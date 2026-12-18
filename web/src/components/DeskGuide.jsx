@@ -16,12 +16,12 @@ const GUIDES = {
         tip: 'V ÷ SMA(prior 50 bars of selected chip). Intraday=15m/1H/4H bars · Swing=1D/1W/1M · Long 3M–1Y=daily (same as 1D) · 5Y/Max=weekly. Not time-of-day RVOL.',
       },
       { id: 'VolZ', tip: 'Z-score vs same prior RVOL window; ≥2σ = Spike' },
-      { id: 'CMF', tip: 'Chaikin Money Flow over CMF bars (incl. current)' },
-      { id: 'MFI', tip: 'Money Flow Index — volume-weighted RSI (default 14 bars)' },
-      { id: 'Force', tip: 'Elder Force EMA — (ΔClose×Vol), EMA seeded with SMA (default 13)' },
+      { id: 'CMF', tip: 'Chaikin Money Flow over CMF bars (incl. current) · ignores prior close (gap caveat)' },
+      { id: 'MFI', tip: 'Money Flow Index — volume-weighted RSI (default 14) · OB ≥80 · OS ≤20' },
+      { id: 'Force', tip: 'Elder Force EMA — (ΔClose×Vol), EMA seeded with SMA (default 13; no partial seed)' },
       { id: 'EMV', tip: 'Arms Ease of Movement — SMA of 1-period EMV (default 14)' },
       { id: 'VOsc', tip: 'Volume Oscillator % — SMA(V,short) vs SMA(V,long) (default 5/20)' },
-      { id: 'ChOsc', tip: 'Chaikin Oscillator — EMA(ADL,3) − EMA(ADL,10); >0 buying momentum' },
+      { id: 'ChOsc', tip: 'Chaikin Oscillator — EMA(ADL,3) − EMA(ADL,10); reference when CMF is the money-flow vote' },
       { id: 'PVO', tip: 'PVO hist — EMA(V,12/26) % then − EMA signal(9); volume MACD' },
       {
         id: 'E/R',
@@ -31,9 +31,9 @@ const GUIDES = {
         id: 'Break',
         tip: 'Correct/False breakout vs Donchian(20) of selected chip + RVOL≥1.5 + strong close. False = wick reject or weak volume',
       },
-      { id: 'UV/DV', tip: 'Up-bar ÷ down-bar volume over CMF window' },
+      { id: 'UV/DV', tip: 'Up-close ÷ down-close volume over CMF window (unchanged closes excluded)' },
       { id: 'OBV', tip: 'On-Balance Volume Δ over CMF window — rising = accumulation' },
-      { id: 'A/D', tip: 'Chaikin A/D slope over CMF window' },
+      { id: 'A/D', tip: 'Chaikin A/D slope — reference when CMF is the money-flow vote' },
       { id: 'VPT', tip: 'Volume Price Trend — cumulative volume × % price change' },
     ],
   },
@@ -43,20 +43,19 @@ const GUIDES = {
       'ChartSchool bar-counts on the selected chip. Recent listings: periods shrink · Score uses available Signals only · Thin/Partial tagged.',
     params: [
       { id: 'Score', tip: '(Σ votes)/(2×N)×100 · skip missing lookbacks · P/T = partial/thin history · Bias ±30' },
-      { id: 'Setup', tip: 'Thin (<8 bars) · Trend↑/↓ · Momentum↑/↓ · Overbought/Oversold · Range' },
-      { id: 'RSI', tip: 'Wilder RSI(14) on this TF’s bars' },
-      { id: 'MACD', tip: 'MACD(12/26/9) hist — hist>0 and line>signal = bullish' },
-      { id: 'PPO', tip: 'PPO(12/26/9) hist — % form of MACD; better for comparing stocks (ChartSchool)' },
+      { id: 'Setup', tip: 'Thin (<8 bars) · Trend↑/↓ · Momentum↑/↓ · Range · OB/OS tagged beside Trend/Momentum (standalone only in Range)' },
+      { id: 'RSI', tip: 'Wilder RSI(14) · center 50 · OB ≥70 · OS ≤30' },
+      { id: 'PPO', tip: 'PPO(12/26/9) hist — % form of MACD; preferred for ranking across prices (ChartSchool)' },
       { id: 'SMA', tip: 'SMA(20) vs SMA(50) — 20>50 uptrend stack' },
       { id: '50/200', tip: 'SMA50 vs SMA200 — Gold/Death Cross bias (needs ≥200 bars)' },
       { id: 'EMA', tip: 'Close vs EMA(20) — above = short-term bullish' },
-      { id: 'Stoch', tip: 'Full Stochastic(14/3/3) %K — ≥50 bull · ≤20/≥80 extremes' },
-      { id: 'ADX', tip: 'ADX(14) + DI — ADX≥25 = strong trend; +DI vs −DI = direction' },
+      { id: 'Stoch', tip: 'Full Stochastic(14/3/3) %K/%D — ≥50 bull · ≤20/≥80 extremes' },
+      { id: 'ADX', tip: 'ADX(14) + DI — ADX≥25 = strong trend; sorted by +DI − −DI' },
       { id: 'Aroon', tip: 'Aroon Osc(25) — Up−Down; ≥50 strong up · ≤−50 strong down (Chande)' },
       { id: '%B', tip: 'Bollinger %B(20,2) — ≥0.8 upper · ≤0.2 lower' },
       { id: 'ROC', tip: 'ROC(12) % — rate of change over 12 bars of this TF' },
       { id: 'CCI', tip: 'CCI(20) — >0 up lean · ≥100/≤−100 strong' },
-      { id: '%R', tip: 'Williams %R(14) — >−50 bull · ≤−80/≥−20 extremes' },
+      { id: '%R', tip: 'Williams %R(14) — OB ≥−20 · OS ≤−80' },
       { id: 'ATR%', tip: 'ATR(14)/Close % — volatility of selected interval' },
     ],
   },
@@ -89,7 +88,7 @@ const GUIDES = {
       { id: 'RVOL', tip: 'V ÷ SMA(prior RVOL bars, shrunk if short) — confirms gaps/breaks' },
       { id: 'Pattern', tip: 'Rectangle · triangles · double · flag — gaps shrink on short history' },
       { id: 'Fib', tip: 'Alert ≤1% of 38.2/50/61.8 · off until ≥24 bars (IPO-safe)' },
-      { id: 'Candle', tip: 'Hammer/star need context at S/R · engulfing wraps prior body' },
+      { id: 'Candle', tip: 'Hammer/inverted hammer after decline · hanging man/shooting star after advance · engulfing needs prior trend' },
       {
         id: 'IPO / Thin',
         tip: 'Recent listings: all available bars · lookbacks shrink · near zone wider · score pulled toward 50 · High edge off when thin',
@@ -275,7 +274,7 @@ export default function DeskGuide() {
               {desk === 'volume' && tfMeta.volume
                 ? ` · RVOL=${tfMeta.volume.rvol} · CMF=${tfMeta.volume.cmf} · MFI=${tfMeta.volume.mfi} · Force=${tfMeta.volume.force} · EMV=${tfMeta.volume.emv} · VOsc=${tfMeta.volume.vol_osc} · ChOsc=${tfMeta.volume.chaikin} · PVO=${tfMeta.volume.pvo}`
                 : desk === 'tech' && tfMeta.tech
-                  ? ` · RSI=${tfMeta.tech.rsi} · MACD=${tfMeta.tech.macd} · SMA=${tfMeta.tech.sma} · EMA=${tfMeta.tech.ema} · Stoch=${tfMeta.tech.stoch} · ADX=${tfMeta.tech.adx} · BB=${tfMeta.tech.bb} · ATR=${tfMeta.tech.atr}`
+                  ? ` · RSI=${tfMeta.tech.rsi} · PPO=${tfMeta.tech.ppo || tfMeta.tech.macd} · SMA=${tfMeta.tech.sma} · EMA=${tfMeta.tech.ema} · Stoch=${tfMeta.tech.stoch} · ADX=${tfMeta.tech.adx} · BB=${tfMeta.tech.bb} · ATR=${tfMeta.tech.atr}`
                   : desk === 'sci' && tfMeta.lab
                     ? ` · Donchian=${tfMeta.lab.donchian} · RVOL=${tfMeta.lab.rvol} · CMF=${tfMeta.lab.cmf} · BB=${tfMeta.lab.bb} · ATR=${tfMeta.lab.atr} · break≥${tfMeta.lab.break_rvol}×`
                     : desk === 'chart' && tfMeta.chart
@@ -306,20 +305,21 @@ export default function DeskGuide() {
             }
             if (desk === 'tech' && tfMeta?.tech) {
               const t = tfMeta.tech
-              if (p.id === 'RSI') tip = `Wilder RSI(${t.rsi}) on ${tfMeta.resolution_label}`
-              else if (p.id === 'MACD') tip = `MACD(${t.macd}) on ${tfMeta.resolution_label}`
-              else if (p.id === 'PPO') tip = `PPO(${t.ppo || t.macd}) hist on ${tfMeta.resolution_label}`
+              if (p.id === 'RSI') tip = `Wilder RSI(${t.rsi}) · OB≥70 · OS≤30 on ${tfMeta.resolution_label}`
+              else if (p.id === 'PPO') tip = `PPO(${t.ppo || t.macd}) hist — preferred board ranker on ${tfMeta.resolution_label}`
               else if (p.id === 'SMA') tip = `SMA(${t.sma}) stack on ${tfMeta.resolution_label}`
               else if (p.id === '50/200') tip = `SMA(${t.sma200 || '50/200'}) Gold/Death on ${tfMeta.resolution_label}`
               else if (p.id === 'EMA') tip = `Close vs EMA(${t.ema}) on ${tfMeta.resolution_label}`
-              else if (p.id === 'Stoch') tip = `Full Stochastic(${t.stoch}) on ${tfMeta.resolution_label}`
-              else if (p.id === 'ADX') tip = `ADX(${t.adx}) + DI on ${tfMeta.resolution_label}`
+              else if (p.id === 'Stoch') tip = `Full Stochastic(${t.stoch}) %K/%D on ${tfMeta.resolution_label}`
+              else if (p.id === 'ADX') tip = `ADX(${t.adx}) ≥25 strong · sort by +DI−−DI on ${tfMeta.resolution_label}`
               else if (p.id === 'Aroon') tip = `Aroon Osc(${t.aroon}) on ${tfMeta.resolution_label}`
               else if (p.id === '%B') tip = `Bollinger %B(${t.bb}) on ${tfMeta.resolution_label}`
               else if (p.id === 'ROC') tip = `ROC(${t.roc}) on ${tfMeta.resolution_label}`
               else if (p.id === 'CCI') tip = `CCI(${t.cci}) on ${tfMeta.resolution_label}`
-              else if (p.id === '%R') tip = `Williams %R(${t.willr}) on ${tfMeta.resolution_label}`
+              else if (p.id === '%R') tip = `Williams %R(${t.willr}) · OB≥−20 · OS≤−80 on ${tfMeta.resolution_label}`
               else if (p.id === 'ATR%') tip = `ATR(${t.atr})/Close % on ${tfMeta.resolution_label}`
+              else if (p.id === 'Setup')
+                tip = `Trend/Momentum first · OB/OS tagged beside active setups on ${tfMeta.resolution_label}`
             }
             if (desk === 'sci' && tfMeta?.lab) {
               const lab = tfMeta.lab

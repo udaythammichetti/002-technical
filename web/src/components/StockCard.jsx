@@ -237,9 +237,9 @@ function metrics(row, desk) {
         key: 'Candle',
         value: candle === 'none' ? '—' : candle,
         tone:
-          candle.includes('hammer') || candle.includes('bull')
+          candle === 'hammer' || candle === 'inverted_hammer' || candle.includes('bull')
             ? 'pos'
-            : candle.includes('star') || candle.includes('bear')
+            : candle === 'shooting_star' || candle === 'hanging_man' || candle.includes('bear')
               ? 'neg'
               : '',
       },
@@ -291,7 +291,8 @@ function metrics(row, desk) {
         emaLabel = 'at'
       }
     }
-    const hist = row.macd_hist
+    const hist = row.ppo_hist != null ? row.ppo_hist : row.macd_hist
+    const histKey = row.ppo_hist != null ? 'PPO' : 'MACD'
     return [
       {
         key: 'Score',
@@ -301,11 +302,11 @@ function metrics(row, desk) {
       {
         key: 'RSI',
         value: row.rsi != null ? row.rsi.toFixed(0) : '—',
-        tone: row.rsi == null ? '' : row.rsi >= 55 ? 'pos' : row.rsi <= 45 ? 'neg' : '',
+        tone: row.rsi == null ? '' : row.rsi >= 70 ? 'pos' : row.rsi <= 30 ? 'neg' : row.rsi >= 55 ? 'pos' : row.rsi <= 45 ? 'neg' : '',
       },
       {
-        key: 'MACD',
-        value: hist != null ? hist.toFixed(2) : '—',
+        key: histKey,
+        value: hist != null ? hist.toFixed(histKey === 'PPO' ? 3 : 2) : '—',
         tone: hist == null ? '' : hist > 0 ? 'pos' : hist < 0 ? 'neg' : '',
       },
       { key: 'SMA', value: smaLabel, tone: smaTone },

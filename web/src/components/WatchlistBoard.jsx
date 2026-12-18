@@ -73,7 +73,10 @@ function bestMatch(query, results) {
 }
 
 function summarize(rows, pick) {
-  const values = rows.map(pick).filter((n) => Number.isFinite(Number(n))).map(Number)
+  const values = rows
+    .map(pick)
+    .filter((n) => n != null && n !== '' && Number.isFinite(Number(n)))
+    .map(Number)
   const counts = [0, 0, 0, 0, 0, 0]
   for (const n of values) counts[bucketIndex(n)] += 1
   const avg = values.length ? values.reduce((sum, n) => sum + n, 0) / values.length : null
@@ -163,11 +166,22 @@ function cashSessionOpen(now = new Date()) {
   return minutes >= 9 * 60 + 15 && minutes <= 15 * 60 + 30
 }
 
-function retargetPct(chg, oldPrice, newPrice) {
-  if (chg == null || oldPrice == null || !Number(oldPrice) || newPrice == null) return chg
-  const anchor = Number(oldPrice) / (1 + Number(chg) / 100)
-  if (!anchor) return chg
-  return Math.round(((Number(newPrice) - anchor) / anchor) * 10000) / 100
+function pctFrom(price, anchor) {
+  if (price == null || anchor == null || !Number(anchor) || !Number.isFinite(Number(anchor))) return null
+  return Math.round(((Number(price) - Number(anchor)) / Number(anchor)) * 10000) / 100
+}
+
+function retargetPct(chg, oldPrice, newPrice, cachedAnchor) {
+  if (newPrice == null) return { chg, anchor: cachedAnchor }
+  let anchor = cachedAnchor
+  if (anchor == null) {
+    if (chg == null || oldPrice == null || !Number(oldPrice)) return { chg, anchor: null }
+    const denom = 1 + Number(chg) / 100
+    if (!denom) return { chg, anchor: null }
+    anchor = Number(oldPrice) / denom
+  }
+  if (!Number.isFinite(anchor) || !anchor) return { chg, anchor: null }
+  return { chg: pctFrom(newPrice, anchor), anchor }
 }
 
 function widenRange(range, low, high, oldPrice, newPrice, chg) {
@@ -180,11 +194,16 @@ function widenRange(range, low, high, oldPrice, newPrice, chg) {
     if (lo == null || value < lo) lo = value
     if (hi == null || value > hi) hi = value
   }
+  if (chg != null) {
+    return { ...range, low: lo, high: hi, chg }
+  }
+  const next = retargetPct(range.chg, oldPrice, newPrice, range._anchor)
   return {
     ...range,
     low: lo,
     high: hi,
-    chg: chg != null ? chg : retargetPct(range.chg, oldPrice, newPrice),
+    chg: next.chg,
+    _anchor: next.anchor,
   }
 }
 
@@ -194,15 +213,20 @@ function applyLive(rows, quotes) {
     const quote = byKey.get(`${row.symbol}|${row.exchange}`)
     if (!quote || quote.ltp == null) return row
     const previous = row.ltp
+    const quarter = widenRange(row.quarter, quote.day_low, quote.day_high, previous, quote.ltp)
     return {
       ...row,
       ltp: quote.ltp,
       quote_at: quote.quote_at || row.quote_at,
-      since_pct: retargetPct(row.since_pct, previous, quote.ltp),
+      since_pct:
+        row.added_price != null && Number(row.added_price) > 0
+          ? pctFrom(quote.ltp, row.added_price)
+          : retargetPct(row.since_pct, previous, quote.ltp).chg,
       day: widenRange(row.day, quote.day_low, quote.day_high, previous, quote.ltp, quote.day_chg),
       week: widenRange(row.week, quote.day_low, quote.day_high, previous, quote.ltp),
       month: widenRange(row.month, quote.day_low, quote.day_high, previous, quote.ltp),
-      quarter: widenRange(row.quarter, quote.day_low, quote.day_high, previous, quote.ltp),
+      quarter,
+      m3_pct: quarter?.chg ?? row.m3_pct,
       year: widenRange(row.year, quote.day_low, quote.day_high, previous, quote.ltp),
       y3: widenRange(row.y3, quote.day_low, quote.day_high, previous, quote.ltp),
       y5: widenRange(row.y5, quote.day_low, quote.day_high, previous, quote.ltp),
@@ -449,7 +473,7 @@ export default function WatchlistBoard() {
 
   const since = summarize(ordered, (row) => row.since_pct)
   const day = summarize(ordered, (row) => row.day?.chg)
-  const quarter = summarize(ordered, (row) => row.m3_pct ?? row.quarter?.chg)
+  const quarter = summarize(ordered, (row) => row.quarter?.chg ?? row.m3_pct)
 
   function makeList(event) {
     event.preventDefault()

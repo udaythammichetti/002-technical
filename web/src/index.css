@@ -1789,6 +1789,9 @@ a.stock-box-sym:hover { color: var(--accent); text-decoration: underline; }
 .tape tr.is-bearish td:first-child { box-shadow: inset 2.5px 0 0 var(--danger); }
 .tape td.up { color: var(--accent); font-family: var(--mono); }
 .tape td.down { color: var(--danger); font-family: var(--mono); }
+.tape td.warn { color: var(--warn); font-family: var(--mono); }
+.tape td.up-ext { color: var(--accent); background: var(--accent-soft); font-family: var(--mono); font-weight: 700; }
+.tape td.down-ext { color: var(--danger); background: var(--danger-soft); font-family: var(--mono); font-weight: 700; }
 .tape td.bullish { color: var(--accent); }
 .tape td.bearish { color: var(--danger); }
 

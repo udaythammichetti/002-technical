@@ -65,6 +65,27 @@ function Chip({ value }) {
   return value
 }
 
+/** ChartSchool oscillator chip tones: center lean vs published OB/OS extremes. */
+function oscTone(n, { midHi, midLo, hotHi, hotLo }) {
+  if (n == null || Number.isNaN(Number(n))) return ''
+  const v = Number(n)
+  if (hotHi != null && v >= hotHi) return 'up-ext'
+  if (hotLo != null && v <= hotLo) return 'down-ext'
+  if (midHi != null && v >= midHi) return 'up'
+  if (midLo != null && v <= midLo) return 'down'
+  return 'neutral'
+}
+
+function OscChip({ value, tip, tone }) {
+  const chipTone = tone === 'up' || tone === 'up-ext' ? 'up' : tone === 'down' || tone === 'down-ext' ? 'down' : tone === 'neutral' ? 'neutral' : ''
+  const node = (
+    <span title={tip || undefined} className={'metric-chip' + (chipTone ? ` ${chipTone}` : '')}>
+      {value}
+    </span>
+  )
+  return { node, tdClass: tone && tone !== 'neutral' ? tone : '' }
+}
+
 function todayCol() {
   return {
     key: 'today_chg',
@@ -106,8 +127,12 @@ export function colsForDesk(desk, tfMeta) {
       { key: 'bias', label: 'Bias', type: 'text' },
       { key: 'setup', label: 'Setup', type: 'text' },
       { key: 'rsi', label: t?.rsi != null ? `RSI(${t.rsi})` : 'RSI', type: 'num' },
-      { key: 'macd_hist', label: t?.macd != null ? `MACD(${t.macd})` : 'MACD', type: 'num' },
-      { key: 'ppo_hist', label: t?.ppo != null ? `PPO(${t.ppo})` : 'PPO', type: 'num' },
+      {
+        key: 'ppo_hist',
+        label: t?.ppo != null ? `PPO(${t.ppo})` : 'PPO',
+        type: 'num',
+        title: 'PPO hist — % form of MACD · ChartSchool preferred for ranking across prices',
+      },
       { key: 'sma', label: t?.sma != null ? `SMA(${t.sma})` : 'SMA', type: 'num' },
       {
         key: 'sma200',
@@ -115,8 +140,18 @@ export function colsForDesk(desk, tfMeta) {
         type: 'num',
       },
       { key: 'ema', label: t?.ema != null ? `EMA(${t.ema})` : 'EMA', type: 'num' },
-      { key: 'stoch_k', label: t?.stoch != null ? `Stoch(${t.stoch})` : 'Stoch', type: 'num' },
-      { key: 'adx', label: t?.adx != null ? `ADX(${t.adx})` : 'ADX', type: 'num' },
+      {
+        key: 'stoch_k',
+        label: t?.stoch != null ? `Stoch(${t.stoch})` : 'Stoch',
+        type: 'num',
+        title: 'Full Stochastic %K / %D · sort by %K · OB ≥80 · OS ≤20',
+      },
+      {
+        key: 'adx',
+        label: t?.adx != null ? `ADX(${t.adx})` : 'ADX',
+        type: 'num',
+        title: 'ADX strength · sort by +DI − −DI · ADX≥25 = strong trend',
+      },
       { key: 'aroon_osc', label: t?.aroon != null ? `Aroon(${t.aroon})` : 'Aroon', type: 'num' },
       { key: 'bb_pctb', label: t?.bb != null ? `%B(${t.bb})` : '%B', type: 'num' },
       { key: 'roc', label: t?.roc != null ? `ROC(${t.roc})` : 'ROC', type: 'num' },
@@ -374,6 +409,8 @@ function sortValue(row, key, desk) {
     return null
   }
   if (key === 'setup' && desk === 'tech') {
+    const label = String(row.setup || '')
+    const base = label.split(' · ')[0]
     const rank = {
       'Trend↑': 5,
       'Momentum↑': 4,
@@ -384,7 +421,7 @@ function sortValue(row, key, desk) {
       'Momentum↓': -4,
       'Trend↓': -5,
     }
-    return Object.prototype.hasOwnProperty.call(rank, row.setup) ? rank[row.setup] : null
+    return Object.prototype.hasOwnProperty.call(rank, base) ? rank[base] : null
   }
   if (key === 'er') {
     const rank = {
@@ -410,6 +447,15 @@ function sortValue(row, key, desk) {
     if (row[key] === true) return 1
     if (row[key] === false) return 0
     return null
+  }
+  if (key === 'adx') {
+    if (row.plus_di == null || row.minus_di == null) {
+      return row.adx != null ? Number(row.adx) : null
+    }
+    // Sort by DI direction (signed), then by ADX strength magnitude.
+    const lean = Number(row.plus_di) - Number(row.minus_di)
+    const adx = row.adx != null ? Number(row.adx) : 0
+    return lean + Math.sign(lean || 1) * (adx / 1000)
   }
   if (key === 'sma') {
     if (row.sma20 == null || row.sma50 == null) return null
@@ -587,22 +633,25 @@ function cellSpec(row, key, desk) {
   if (key === 'setup' && desk === 'tech') {
     const v = row.setup || '—'
     const hist = row.history || (row.partial_history ? 'partial' : 'full')
+    const base = String(v).split(' · ')[0]
     const tone =
-      v === 'Trend↑' || v === 'Momentum↑'
+      base === 'Trend↑' || base === 'Momentum↑' || base === 'Oversold'
         ? 'up'
-        : v === 'Trend↓' || v === 'Momentum↓'
+        : base === 'Trend↓' || base === 'Momentum↓' || base === 'Overbought'
           ? 'down'
-          : v === 'Overbought'
-            ? 'down'
-            : v === 'Oversold' || v === 'Thin'
-              ? 'up'
-              : 'neutral'
+          : base === 'Thin'
+            ? 'up'
+            : 'neutral'
     const tip =
       hist === 'thin'
         ? `Recent listing · ${row.bars_used ?? '—'} bars · periods shrunk`
         : hist === 'partial'
           ? `Partial history · ${row.bars_used ?? '—'} bars · some Signals adapted/skipped`
-          : undefined
+          : String(v).includes(' · OB')
+            ? 'Trend/momentum with ChartSchool overbought extreme tagged'
+            : String(v).includes(' · OS')
+              ? 'Trend/momentum with ChartSchool oversold extreme tagged'
+              : undefined
     return {
       node: (
         <span title={tip}>
@@ -730,7 +779,10 @@ function cellSpec(row, key, desk) {
   if (key === 'cmf') {
     const n = row.cmf
     const tone = n == null ? '' : n > 0 ? 'up' : n < 0 ? 'down' : 'neutral'
-    const tip = row.periods?.cmf != null ? `CMF(${row.periods.cmf})` : undefined
+    const tip =
+      row.periods?.cmf != null
+        ? `CMF(${row.periods.cmf}) · ChartSchool ignores prior close (gap-down near high can still raise CMF)`
+        : 'ChartSchool CMF ignores prior close (gap-down near high can still raise CMF)'
     return {
       node: (
         <span title={tip}>
@@ -741,50 +793,60 @@ function cellSpec(row, key, desk) {
     }
   }
 
-  if (key === 'mfi' || key === 'rsi') {
-    const n = row[key]
-    const tone = n == null ? '' : n >= 55 ? 'up' : n <= 45 ? 'down' : 'neutral'
-    return {
-      node: <Chip value={n != null ? Number(n).toFixed(0) : '—'} tone={tone} />,
-      tdClass: tone === 'neutral' ? '' : tone,
-    }
+  if (key === 'rsi') {
+    const n = row.rsi
+    return OscChip({
+      value: n != null ? Number(n).toFixed(0) : '—',
+      tip: 'Wilder RSI · center 50 · OB ≥70 · OS ≤30',
+      tone: oscTone(n, { midHi: 55, midLo: 45, hotHi: 70, hotLo: 30 }),
+    })
+  }
+
+  if (key === 'mfi') {
+    const n = row.mfi
+    return OscChip({
+      value: n != null ? Number(n).toFixed(0) : '—',
+      tip: 'MFI · volume-weighted RSI · OB ≥80 · OS ≤20',
+      tone: oscTone(n, { midHi: 55, midLo: 45, hotHi: 80, hotLo: 20 }),
+    })
   }
 
   if (key === 'stoch_k') {
     const n = row.stoch_k
-    const tone = n == null ? '' : n >= 50 ? 'up' : n < 50 ? 'down' : 'neutral'
-    return {
-      node: <Chip value={n != null ? Number(n).toFixed(0) : '—'} tone={tone === 'neutral' ? '' : tone} />,
-      tdClass: tone === 'neutral' ? '' : tone,
-    }
+    const d = row.stoch_d
+    const label =
+      n == null ? '—' : d != null ? `${Number(n).toFixed(0)}/${Number(d).toFixed(0)}` : Number(n).toFixed(0)
+    return OscChip({
+      value: label,
+      tip: d != null ? `Full Stoch %K/%D · OB ≥80 · OS ≤20` : 'Stoch %K · OB ≥80 · OS ≤20',
+      tone: oscTone(n, { midHi: 50, midLo: 49.999, hotHi: 80, hotLo: 20 }),
+    })
   }
 
   if (key === 'adx') {
     const n = row.adx
     const diUp = row.plus_di != null && row.minus_di != null && row.plus_di > row.minus_di
     const diDn = row.plus_di != null && row.minus_di != null && row.plus_di < row.minus_di
-    const tone = n == null ? '' : n >= 25 ? (diUp ? 'up' : diDn ? 'down' : 'neutral') : 'neutral'
+    const strong = n != null && n >= 25
+    const tone = !strong ? 'neutral' : diUp ? 'up' : diDn ? 'down' : 'neutral'
     const tip =
       row.plus_di != null && row.minus_di != null
-        ? `+DI ${row.plus_di} · −DI ${row.minus_di}`
-        : undefined
-    return {
-      node: (
-        <span title={tip}>
-          <Chip value={n != null ? Number(n).toFixed(0) : '—'} tone={tone === 'neutral' ? '' : tone} />
-        </span>
-      ),
-      tdClass: tone === 'neutral' ? '' : tone,
-    }
+        ? `+DI ${row.plus_di} · −DI ${row.minus_di} · ADX≥25 = strong`
+        : 'ADX≥25 = strong trend'
+    return OscChip({
+      value: n != null ? Number(n).toFixed(0) : '—',
+      tip,
+      tone,
+    })
   }
 
   if (key === 'bb_pctb') {
     const n = row.bb_pctb
-    const tone = n == null ? '' : n >= 0.8 ? 'up' : n <= 0.2 ? 'down' : 'neutral'
-    return {
-      node: <Chip value={n != null ? Number(n).toFixed(2) : '—'} tone={tone === 'neutral' ? '' : tone} />,
-      tdClass: tone === 'neutral' ? '' : tone,
-    }
+    return OscChip({
+      value: n != null ? Number(n).toFixed(2) : '—',
+      tip: 'Bollinger %B · ≥0.80 near upper · ≤0.20 near lower · >1 outside upper band',
+      tone: oscTone(n, { midHi: 0.5, midLo: 0.499, hotHi: 0.8, hotLo: 0.2 }),
+    })
   }
 
   if (key === 'roc') {
@@ -803,20 +865,20 @@ function cellSpec(row, key, desk) {
 
   if (key === 'cci') {
     const n = row.cci
-    const tone = n == null ? '' : n > 0 ? 'up' : n < 0 ? 'down' : 'neutral'
-    return {
-      node: <Chip value={n != null ? Number(n).toFixed(0) : '—'} tone={tone === 'neutral' ? '' : tone} />,
-      tdClass: tone === 'neutral' ? '' : tone,
-    }
+    return OscChip({
+      value: n != null ? Number(n).toFixed(0) : '—',
+      tip: 'CCI · center 0 · strong ≥100 / ≤−100',
+      tone: oscTone(n, { midHi: 0, midLo: -0.0001, hotHi: 100, hotLo: -100 }),
+    })
   }
 
   if (key === 'willr') {
     const n = row.willr
-    const tone = n == null ? '' : n >= -50 ? 'up' : 'down'
-    return {
-      node: <Chip value={n != null ? Number(n).toFixed(0) : '—'} tone={tone} />,
-      tdClass: tone,
-    }
+    return OscChip({
+      value: n != null ? Number(n).toFixed(0) : '—',
+      tip: 'Williams %R · OB ≥−20 · OS ≤−80',
+      tone: oscTone(n, { midHi: -50, midLo: -50.0001, hotHi: -20, hotLo: -80 }),
+    })
   }
 
   if (key === 'atr_pct') {
@@ -1099,9 +1161,9 @@ function cellSpec(row, key, desk) {
     const raw = row.candle || 'none'
     const label = raw === 'none' ? '—' : String(raw).replace(/_/g, ' ')
     const tone =
-      raw.includes('hammer') || raw.includes('bull')
+      raw === 'hammer' || raw === 'inverted_hammer' || raw.includes('bull')
         ? 'up'
-        : raw.includes('star') || raw.includes('bear')
+        : raw === 'shooting_star' || raw === 'hanging_man' || raw.includes('bear')
           ? 'down'
           : raw === 'doji'
             ? 'neutral'

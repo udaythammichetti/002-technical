@@ -1736,13 +1736,14 @@ FORMULAS = {
         "(CMF window; rising = accumulation)"
     ),
     "volume_ratio": (
-        "UV/DV = Σ up-bar volume ÷ Σ down-bar volume over last 20 bars "
-        "(incl. current; ChartSchool CMF window)"
+        "UV/DV = Σ up-close volume ÷ Σ down-close volume over last 20 bars "
+        "(incl. current; unchanged closes excluded; ChartSchool CMF window)"
     ),
     "ad": "A/D += ((C−L)−(H−C))/(H−L) × V  (Chaikin Accumulation/Distribution)",
     "cmf": (
-        "CMF(20) = Σ MFV_20 ÷ Σ V_20 on selected-interval bars; "
-        "MFV = ((C−L)−(H−C))/(H−L)×V (Chaikin / ChartSchool)"
+        "CMF(20) = Σ MFV_20 ÷ Σ V_20 over last 20 selected-interval bars (incl. current); "
+        "MFV = ((C−L)−(H−C))/(H−L)×V (Chaikin / ChartSchool). "
+        "Ignores prior close — a gap-down closing near its high still raises CMF."
     ),
     "mfi": (
         "MFI(14) = 100 − 100/(1 + pos_MF ÷ neg_MF) over 14 bars "
@@ -1788,10 +1789,11 @@ FORMULAS = {
         "Score (−100…+100) → Bias ≥+30 bullish / ≤−30 bearish: "
         "±25 bar direction · "
         "±25 RVOL≥1 (same sign) · ±15 RVOL≥1.5 · ×0.55 if RVOL<0.7 · "
-        "±15/±6 OBVΔ · ±10 UV/DV · ±10 CMF · ±10 MFI · "
-        "±8/±4 Force · ±6 EMV · ±8 VolZ≥2 / ×0.85 VolZ≤−1 · "
-        "±6/±3 A/DΔ · ±8/±4 Chaikin · ±8/±3 PVO hist · "
-        "±8/±6 Break Correct/False · ±5/±4 E/R Confirm·NoDemand/NoSupply · Absorb ×0.9"
+        "±15/±6 OBVΔ · ±10 UV/DV · ±10 CMF (one Chaikin money-flow vote; "
+        "Chaikin Osc / A/DΔ are shown for reference and only used if CMF is absent) · "
+        "±10 MFI · ±8/±4 Force · ±6 EMV · ±8 VolZ≥2 / ×0.85 VolZ≤−1 · "
+        "±8/±3 PVO hist · ±8/±6 Break Correct/False · "
+        "±5/±4 E/R Confirm·NoDemand/NoSupply · Absorb ×0.9"
     ),
 }
 
@@ -1874,11 +1876,30 @@ def _volume_score(
             score += 10.0
         elif vol_ratio <= 0.83:
             score -= 10.0
+    # Single Chaikin money-flow vote (CMF, A/D, and Chaikin Osc share the same MFM).
     if cmf is not None:
         if cmf >= 0.05:
             score += 10.0
         elif cmf <= -0.05:
             score -= 10.0
+    elif chaikin is not None:
+        if chaikin > 0 and up:
+            score += 8.0
+        elif chaikin < 0 and not up:
+            score -= 8.0
+        elif chaikin > 0 and not up:
+            score += 4.0
+        elif chaikin < 0 and up:
+            score -= 4.0
+    elif ad_rising is not None:
+        if ad_rising is True and up:
+            score += 6.0
+        elif ad_rising is False and not up:
+            score -= 6.0
+        elif ad_rising is True and not up:
+            score += 3.0
+        elif ad_rising is False and up:
+            score -= 3.0
     if mfi is not None:
         if mfi >= 55:
             score += 10.0
@@ -1905,25 +1926,6 @@ def _volume_score(
         score += 8.0 if up else -8.0
     elif vol_z is not None and vol_z <= -1.0:
         score *= 0.85
-    # Chaikin A/D slope
-    if ad_rising is True and up:
-        score += 6.0
-    elif ad_rising is False and not up:
-        score -= 6.0
-    elif ad_rising is True and not up:
-        score += 3.0
-    elif ad_rising is False and up:
-        score -= 3.0
-    # Chaikin Oscillator — ADL momentum (ChartSchool 3/10)
-    if chaikin is not None:
-        if chaikin > 0 and up:
-            score += 8.0
-        elif chaikin < 0 and not up:
-            score -= 8.0
-        elif chaikin > 0 and not up:
-            score += 4.0
-        elif chaikin < 0 and up:
-            score -= 4.0
     # PVO histogram — volume MACD (ChartSchool 12/26/9)
     if pvo_hist is not None:
         if pvo_hist > 0 and up:
@@ -2242,7 +2244,9 @@ def _enrich(
         else int(rvol_window if rvol_window is not None else CS_RVOL)
     )
     mfi_period = _adapt_period(CS_MFI, n_bars, minimum=min(3, n_bars) if n_bars else 3)
-    force_period = _adapt_period(CS_FORCE, n_bars, minimum=min(3, n_bars) if n_bars else 3)
+    force_period = (
+        _adapt_period(CS_FORCE, n_bars - 1, minimum=3) if n_bars >= 4 else CS_FORCE
+    )
     emv_period = _adapt_period(CS_EMV, n_bars, minimum=min(3, n_bars) if n_bars else 3)
     vo_short, vo_long = _adapt_pair(CS_VO_SHORT, CS_VO_LONG, n_bars, fast_min=2)
     chaikin_fast_n, chaikin_slow_n = _adapt_pair(
@@ -2273,6 +2277,7 @@ def _enrich(
     for i, bar in enumerate(bars):
         rvol_start = max(0, i - rvol_n)
         cmf_start = max(0, i - cmf_n)
+        cmf_incl_start = max(0, i - cmf_n + 1)
         # RVOL / VolZ: prior bars only (ChartSchool relative volume).
         prior = bars[rvol_start:i]
         sample = [float(item["volume"]) for item in prior if item["volume"] > 0]
@@ -2340,19 +2345,13 @@ def _enrich(
             vpt += bar["volume"] * (bar["close"] - bars[i - 1]["close"]) / bars[i - 1]["close"]
 
         # Elder Force Index — ChartSchool: FI(1)=(C−Cprev)×V ; FI(13)=EMA seeded with SMA
+        # Wait until force_period raw values exist (no 1-bar partial average).
         force_out: float | None = None
         if i > 0:
             force_raw = (bar["close"] - bars[i - 1]["close"]) * float(bar["volume"])
-            if force_ema is None:
-                force_seed.append(force_raw)
-                if len(force_seed) >= force_period:
-                    force_ema = sum(force_seed) / len(force_seed)
-                    force_out = force_ema
-                elif force_seed:
-                    force_out = sum(force_seed) / len(force_seed)
-            else:
-                force_ema = _ema_next(force_ema, force_raw, force_period)
-                force_out = force_ema
+            force_ema, force_out = _sma_seeded_ema_step(
+                force_raw, force_period, force_seed, force_ema
+            )
 
         # Arms Ease of Movement — ChartSchool EMV(14) = SMA of 1-period EMV
         emv = None
@@ -2380,8 +2379,8 @@ def _enrich(
             if long_avg > 0:
                 vol_osc = 100.0 * (short_avg - long_avg) / long_avg
 
-        # CMF(20) — ChartSchool (including current bar)
-        cmf_slice = out[cmf_start:i]
+        # CMF(20) — ChartSchool (exact cmf_n bars including current bar)
+        cmf_slice = out[cmf_incl_start:i]
         cmf_mfv = sum(
             _money_flow_multiplier(item.get("high"), item.get("low"), item["close"]) * item["volume"]
             for item in cmf_slice
@@ -2434,13 +2433,16 @@ def _enrich(
             elif (not obv_rising) and bar["up"]:
                 obv_div = "bear"
 
-        window_bars = out[cmf_start:i]
-        up_vol = sum(item["volume"] for item in window_bars if item.get("up"))
-        down_vol = sum(item["volume"] for item in window_bars if not item.get("up"))
-        if bar["up"]:
-            up_vol += bar["volume"]
-        else:
-            down_vol += bar["volume"]
+        # UV/DV over exact cmf_n bars (incl. current); unchanged closes excluded.
+        up_vol = 0
+        down_vol = 0
+        for j in range(max(1, cmf_incl_start), i + 1):
+            c_cur = bars[j]["close"]
+            c_prev = bars[j - 1]["close"]
+            if c_cur > c_prev:
+                up_vol += bars[j]["volume"]
+            elif c_cur < c_prev:
+                down_vol += bars[j]["volume"]
         vol_ratio = (up_vol / down_vol) if down_vol > 0 else (None if up_vol == 0 else 99.0)
 
         # Effort vs Result + Correct/False breakout (Wyckoff — bar counts of this TF)
@@ -3046,13 +3048,15 @@ TECH_FORMULAS = {
     ),
     "macd": (
         "Appel MACD: EMA(12)−EMA(26) of close (EMA seeded with SMA); "
-        "Signal = EMA(9) of MACD; Hist = MACD−Signal. "
-        "Score: Hist>0 & MACD>Signal +1/+2 · opposite −1/−2. "
-        "If PPO is also selected, MACD is shown but not double-counted in Score."
+        "Signal = EMA(9) of MACD; Hist = MACD−Signal (blank until 9-bar signal is ready). "
+        "Shown on the single-stock dossier; the Technical board ranks on PPO instead "
+        "because MACD scales with share price. "
+        "If PPO is also selected, MACD is not double-counted in Score."
     ),
     "ppo": (
         "ChartSchool PPO(12/26/9): ((EMA12−EMA26)/EMA26)×100; Signal=EMA9(PPO); "
-        "Hist=PPO−Signal. Preferred over MACD for comparing stocks (percentage scale). "
+        "Hist=PPO−Signal (blank until 9-bar signal is ready). "
+        "Preferred over MACD for comparing stocks (percentage scale). "
         "Score: Hist>0 & PPO>Signal +1/+2 · opposite −1/−2 "
         "(when both MACD+PPO selected, Score uses PPO only)."
     ),
@@ -3075,7 +3079,7 @@ TECH_FORMULAS = {
     ),
     "stoch": (
         "ChartSchool Full Stochastic(14,3,3): Fast%K=100×(C−LL14)/(HH14−LL14); "
-        "Full%K=SMA(Fast%K,3); %D=SMA(Full%K,3). Table Stoch = Full%K. "
+        "Full%K=SMA(Fast%K,3); %D=SMA(Full%K,3). Table Stoch shows %K/%D (OB ≥80 · OS ≤20). "
         "Score: ≥80 +2 · ≥50 +1 · ≤20 −2 · <50 −1."
     ),
     "cci": (
@@ -3092,7 +3096,8 @@ TECH_FORMULAS = {
         "Score: +DI>−DI +1 (−1 if opposite); ADX≥25 doubles to ±2."
     ),
     "aroon": (
-        "Chande Aroon(25): Up=((25−bars since HH25)/25)×100; Down=((25−bars since LL25)/25)×100; "
+        "Chande Aroon(25): Up=((25−bars since HH)/25)×100; Down=((25−bars since LL)/25)×100 "
+        "over 26 bars (0..25 elapsed, so readings reach 0..100); "
         "Osc=Up−Down. Score: Osc≥50 +2 · Up>Down +1 · Osc≤−50 −2 · Up<Down −1 (ChartSchool Aroon)."
     ),
     "roc": (
@@ -3105,10 +3110,11 @@ TECH_FORMULAS = {
     ),
     "setup": (
         "Setup (display, not in score): Thin if <8 bars (recent listing); "
-        "Overbought if RSI≥70 or Stoch≥80 or %B≥1; "
-        "Oversold if RSI≤30 or Stoch≤20 or %B≤0; "
-        "Trend↑/↓ if SMA stack + Close vs EMA20 (+ ADX≥20 & DI / Aroon when strong); "
-        "Momentum↑/↓ from RSI+MACD+Stoch; else Range."
+        "Trend↑/↓ if SMA stack + Close vs EMA20 (+ ADX≥25 & DI / Aroon when strong); "
+        "Momentum↑/↓ from RSI+MACD+Stoch; else Range. "
+        "Extremes (OB: RSI≥70 / Stoch≥80 / %B≥1; OS: RSI≤30 / Stoch≤20 / %B≤0) "
+        "append · OB / · OS beside Trend/Momentum instead of replacing an active trend "
+        "(standalone Overbought/Oversold only in Range)."
     ),
     "score": (
         "Score = (Σ selected votes) / (2×N) × 100, clamped ±100. "
@@ -3278,7 +3284,8 @@ def _tech_lookbacks(n: int, prefs: dict[str, int]) -> dict[str, int]:
     p_roc = _adapt_period(prefs["roc"], max(1, n - 1), minimum=1) if n >= 2 else 1
     p_adx = _adapt_period(prefs["adx"], n, minimum=min(3, n))
     p_atr = _adapt_period(prefs.get("atr", CS_ATR), n, minimum=min(2, n))
-    p_aroon = _adapt_period(prefs.get("aroon", CS_AROON), n, minimum=min(2, n))
+    # Aroon(period) checks period + 1 bars so elapsed bars span 0..period (0..100).
+    p_aroon = _adapt_period(prefs.get("aroon", CS_AROON), max(1, n - 1), minimum=min(2, max(1, n - 1))) if n >= 2 else 1
     return {
         "rsi": max(1, p_rsi),
         "ema": p_ema,
@@ -3388,25 +3395,53 @@ def _stoch_fast_k_at(
     return ((closes[end] - ll) / (hh - ll)) * 100.0
 
 
-def _stoch_k(
+def _stoch_full(
     highs: list[float],
     lows: list[float],
     closes: list[float],
     period: int = 14,
-    smooth: int = 3,
-) -> float | None:
-    """ChartSchool Full Stochastic %K: SMA(smooth) of Fast %K(period). Default 14/3."""
-    smooth = max(1, int(smooth))
-    need = period + smooth - 1
-    if len(closes) < need:
-        return None
-    vals: list[float] = []
-    for end in range(len(closes) - smooth, len(closes)):
-        fk = _stoch_fast_k_at(highs, lows, closes, end, period)
-        if fk is None:
-            return None
-        vals.append(fk)
-    return sum(vals) / smooth
+    smooth_k: int = 3,
+    smooth_d: int = 3,
+) -> tuple[float | None, float | None, str]:
+    """ChartSchool Full Stochastic (period, smooth_k, smooth_d).
+
+    Returns ``(stoch_k, stoch_d, mode)`` where ``mode`` is one of
+    ``full`` (Full %K + %D), ``full_k`` (Full %K only), ``fast`` (Fast %K), or ``none``.
+    """
+    sk = max(1, int(smooth_k))
+    sd = max(1, int(smooth_d))
+    n = len(closes)
+
+    def _full_k_at(end: int) -> float | None:
+        vals: list[float] = []
+        for idx in range(end - sk + 1, end + 1):
+            fk = _stoch_fast_k_at(highs, lows, closes, idx, period)
+            if fk is None:
+                return None
+            vals.append(fk)
+        return sum(vals) / sk
+
+    if n >= period + sk + sd - 2:
+        k_vals: list[float] = []
+        for end in range(n - sd, n):
+            kv = _full_k_at(end)
+            if kv is None:
+                break
+            k_vals.append(kv)
+        if len(k_vals) == sd:
+            return k_vals[-1], sum(k_vals) / sd, "full"
+
+    if n >= period + sk - 1:
+        kv = _full_k_at(n - 1)
+        if kv is not None:
+            return kv, None, "full_k"
+
+    if n >= period:
+        fk = _stoch_fast_k_at(highs, lows, closes, n - 1, period)
+        if fk is not None:
+            return fk, None, "fast"
+
+    return None, None, "none"
 
 
 def _cci_at(highs: list[float], lows: list[float], closes: list[float], period: int = 20) -> float | None:
@@ -3434,16 +3469,20 @@ def _willr_at(highs: list[float], lows: list[float], closes: list[float], period
 def _aroon_at(
     highs: list[float], lows: list[float], period: int = 25
 ) -> tuple[float | None, float | None, float | None]:
-    """ChartSchool Aroon(period): Up, Down, Oscillator = Up − Down."""
-    if period <= 0 or len(highs) < period or len(lows) < period:
+    """ChartSchool Aroon(period): Up, Down, Oscillator = Up − Down.
+
+    Uses ``period + 1`` bars so elapsed bars since the extreme span ``0..period``
+    (allowing readings from 0 to 100 inclusive).
+    """
+    if period <= 0 or len(highs) < period + 1 or len(lows) < period + 1:
         return None, None, None
-    window_h = highs[-period:]
-    window_l = lows[-period:]
-    # Days since high/low within the window (0 = today is the extreme).
+    window_h = highs[-(period + 1) :]
+    window_l = lows[-(period + 1) :]
+    # Bars since high/low within the window (0 = today, period = oldest bar in window).
     hh = max(window_h)
     ll = min(window_l)
-    since_high = period - 1 - max(i for i, v in enumerate(window_h) if v == hh)
-    since_low = period - 1 - max(i for i, v in enumerate(window_l) if v == ll)
+    since_high = period - max(i for i, v in enumerate(window_h) if v == hh)
+    since_low = period - max(i for i, v in enumerate(window_l) if v == ll)
     up = ((period - since_high) / period) * 100.0
     down = ((period - since_low) / period) * 100.0
     return up, down, up - down
@@ -3498,10 +3537,6 @@ def _tech_setup(ind: dict) -> str:
         or (stoch is not None and stoch <= 20)
         or (bb is not None and bb <= 0.0)
     )
-    if overbought and not oversold:
-        return "Overbought"
-    if oversold and not overbought:
-        return "Oversold"
 
     stack_up = sma20 is not None and sma50 is not None and sma20 > sma50
     stack_dn = sma20 is not None and sma50 is not None and sma20 < sma50
@@ -3509,16 +3544,12 @@ def _tech_setup(ind: dict) -> str:
     below_ema = close is not None and ema20 is not None and close < ema20
     di_up = plus_di is not None and minus_di is not None and plus_di > minus_di
     di_dn = plus_di is not None and minus_di is not None and plus_di < minus_di
-    trend_ok = adx is not None and adx >= 20
+    trend_ok = adx is not None and adx >= 25
     aroon_osc = ind.get("aroon_osc")
     aroon_up = aroon_osc is not None and aroon_osc >= 50
     aroon_dn = aroon_osc is not None and aroon_osc <= -50
     gold = ind.get("sma50") is not None and ind.get("sma200") is not None and ind["sma50"] > ind["sma200"]
     death = ind.get("sma50") is not None and ind.get("sma200") is not None and ind["sma50"] < ind["sma200"]
-    if stack_up and above_ema and (di_up or aroon_up or gold) and trend_ok:
-        return "Trend↑"
-    if stack_dn and below_ema and (di_dn or aroon_dn or death) and trend_ok:
-        return "Trend↓"
 
     macd_up = hist is not None and signal is not None and macd is not None and hist > 0 and macd > signal
     macd_dn = hist is not None and signal is not None and macd is not None and hist < 0 and macd < signal
@@ -3526,19 +3557,38 @@ def _tech_setup(ind: dict) -> str:
     rsi_dn = rsi is not None and rsi <= 45
     st_up = stoch is not None and stoch >= 50
     st_dn = stoch is not None and stoch < 50
-    if macd_up and rsi_up and st_up:
-        return "Momentum↑"
-    if macd_dn and rsi_dn and st_dn:
-        return "Momentum↓"
-    if stack_up and above_ema:
-        return "Trend↑"
-    if stack_dn and below_ema:
-        return "Trend↓"
-    if macd_up or rsi_up:
-        return "Momentum↑"
-    if macd_dn or rsi_dn:
-        return "Momentum↓"
-    return "Range"
+
+    if stack_up and above_ema and (di_up or aroon_up or gold) and trend_ok:
+        base = "Trend↑"
+    elif stack_dn and below_ema and (di_dn or aroon_dn or death) and trend_ok:
+        base = "Trend↓"
+    elif macd_up and rsi_up and st_up:
+        base = "Momentum↑"
+    elif macd_dn and rsi_dn and st_dn:
+        base = "Momentum↓"
+    elif stack_up and above_ema:
+        base = "Trend↑"
+    elif stack_dn and below_ema:
+        base = "Trend↓"
+    elif macd_up or rsi_up:
+        base = "Momentum↑"
+    elif macd_dn or rsi_dn:
+        base = "Momentum↓"
+    else:
+        base = "Range"
+
+    # ChartSchool: extremes do not override an active trend — tag beside it.
+    if base == "Range":
+        if overbought and not oversold:
+            return "Overbought"
+        if oversold and not overbought:
+            return "Oversold"
+        return "Range"
+    if overbought and not oversold:
+        return f"{base} · OB"
+    if oversold and not overbought:
+        return f"{base} · OS"
+    return base
 
 
 def _adx_last(
@@ -3819,16 +3869,9 @@ def _tech_enrich(
     macd_hist = (
         (macd - macd_signal) if macd is not None and macd_signal is not None else None
     )
-    # Short history: if signal EMA not ready yet, lean on MACD vs zero (centerline).
-    if macd_hist is None and macd is not None and n < full_need:
-        macd_signal = 0.0
-        macd_hist = macd
     ppo = ppo_line[-1]
     ppo_signal = ppo_signal_series[-1]
     ppo_hist = (ppo - ppo_signal) if ppo is not None and ppo_signal is not None else None
-    if ppo_hist is None and ppo is not None and n < full_need:
-        ppo_signal = 0.0
-        ppo_hist = ppo
     bb_mid = _sma_at(closes, p_bb)
     bb_pctb = None
     if bb_mid is not None and n >= p_bb:
@@ -3839,16 +3882,15 @@ def _tech_enrich(
         lower = bb_mid - CS_BB_DEV * std
         span = upper - lower
         bb_pctb = ((closes[-1] - lower) / span) if span > 0 else 0.5
-    stoch_k = _stoch_k(highs, lows, closes, p_stoch, smooth=p_stoch_slow)
-    stoch_mode = "full"
-    if stoch_k is None and n >= p_stoch:
-        # Fall back to Fast %K when Full Stoch window does not fit (IPO / thin).
-        stoch_k = _stoch_fast_k_at(highs, lows, closes, n - 1, p_stoch)
-        stoch_mode = "fast"
+    stoch_k, stoch_d, stoch_mode = _stoch_full(
+        highs, lows, closes, p_stoch, smooth_k=p_stoch_slow, smooth_d=p_stoch_slow
+    )
     cci = _cci_at(highs, lows, closes, p_cci)
     willr = _willr_at(highs, lows, closes, p_stoch)
     plus_di, minus_di, adx = _adx_last(highs, lows, closes, p_adx)
-    aroon_up, aroon_down, aroon_osc = _aroon_at(highs, lows, p_aroon)
+    aroon_up, aroon_down, aroon_osc = (
+        _aroon_at(highs, lows, p_aroon) if n > p_aroon else (None, None, None)
+    )
     atr = _atr_last(highs, lows, closes, p_atr)
     atr_pct = (100.0 * atr / closes[-1]) if atr is not None and closes[-1] else None
     roc = None
@@ -3871,6 +3913,7 @@ def _tech_enrich(
         "ema20": round(ema20, 2) if ema20 is not None else None,
         "bb_pctb": round(bb_pctb, 3) if bb_pctb is not None else None,
         "stoch_k": round(stoch_k, 1) if stoch_k is not None else None,
+        "stoch_d": round(stoch_d, 1) if stoch_d is not None else None,
         "cci": round(cci, 1) if cci is not None else None,
         "willr": round(willr, 1) if willr is not None else None,
         "plus_di": round(plus_di, 1) if plus_di is not None else None,
@@ -3894,7 +3937,7 @@ def _tech_enrich(
     history = hist["history"]
     partial = hist["partial_history"]
     setup = _tech_setup(ind)
-    if history == "thin" and setup in ("Range", "Momentum↑", "Momentum↓"):
+    if history == "thin" and setup.split(" · ")[0] in ("Range", "Momentum↑", "Momentum↓"):
         setup = "Thin"
     # Which selected Signals could not vote (missing lookback).
     voted_names = {name for name, _ in votes}
@@ -3904,7 +3947,11 @@ def _tech_enrich(
     stoch_period_label = (
         f"{p_stoch}/{p_stoch_slow}/{p_stoch_slow}"
         if stoch_mode == "full"
+        else f"{p_stoch}/{p_stoch_slow}"
+        if stoch_mode == "full_k"
         else f"{p_stoch} fast"
+        if stoch_mode == "fast"
+        else f"{p_stoch}/{p_stoch_slow}/{p_stoch_slow}"
     )
     return {
         **ind,
@@ -3990,6 +4037,7 @@ def _scan_tech_row(
         "ema20": study.get("ema20"),
         "bb_pctb": study.get("bb_pctb"),
         "stoch_k": study.get("stoch_k"),
+        "stoch_d": study.get("stoch_d"),
         "cci": study.get("cci"),
         "willr": study.get("willr"),
         "plus_di": study.get("plus_di"),
@@ -4032,7 +4080,7 @@ def build_tech_board(
     universe_id = meta["id"]
     selected = _parse_tech_indicators(indicators)
     presets = _load_universe(universe_id)
-    cache_key = ("tech-board-v7", universe_id, tf_id, ",".join(selected))
+    cache_key = ("tech-board-v8", universe_id, tf_id, ",".join(selected))
     now = time.time()
     if not fresh:
         with _cache_lock:
@@ -4170,7 +4218,7 @@ def build_board(
     meta = _universe_meta(universe_id)
     universe_id = meta["id"]
     presets = _load_universe(universe_id)
-    cache_key = ("board-v6", universe_id, tf_id)
+    cache_key = ("board-v7", universe_id, tf_id)
     now = time.time()
     if not fresh:
         with _cache_lock:
@@ -5146,12 +5194,14 @@ CHART_FORMULAS = {
         "Hover: context · dist% · swing."
     ),
     "candle": (
-        "Candle column: hammer / bullish engulfing / shooting star / bearish engulfing / "
-        "doji (or —). Stronger at S/R or Fib — quality on hover."
+        "Candle column: hammer / inverted hammer / hanging man / shooting star / "
+        "bullish or bearish engulfing / doji (or —). "
+        "Long-shadow shapes split by prior trend (hammer/inverted hammer after decline; "
+        "hanging man/shooting star after advance). Stronger at S/R or Fib with normal+ range."
     ),
     "hammer": (
-        "Small body near top of range + long lower shadow — bullish reversal; "
-        "stronger at support / Fib / downtrend (ChartSchool)."
+        "Small body near top of range + long lower shadow after a decline — bullish reversal; "
+        "same shape after an advance is a hanging man (ChartSchool)."
     ),
     "engulfing": "Current body engulfs prior body — reversal candlestick",
 }
@@ -5195,11 +5245,17 @@ CHART_EDGE_WEIGHTS: dict[str, float] = {
     "gap_exhaust_down": 5.0,
     # Candles with S/R or Fib context (ChartSchool)
     "hammer_sr": 12.0,
+    "inv_hammer_sr": 10.0,
     "engulf_bull_sr": 11.0,
     "hammer_weak": 3.0,
+    "inv_hammer_weak": 3.0,
+    "engulf_bull_weak": 3.0,
     "star_sr": -12.0,
+    "hanging_man_sr": -10.0,
     "engulf_bear_sr": -11.0,
     "star_weak": -3.0,
+    "hanging_man_weak": -3.0,
+    "engulf_bear_weak": -3.0,
     # Fib alert zone with trend (38.2 / 50 / 61.8)
     "fib_pullback_up": 10.0,
     "fib_bounce_down": -8.0,
@@ -5705,17 +5761,61 @@ def _chart_enrich(
         )
 
     if n >= 2:
-        candle = _detect_candle(
+        raw_candle = _detect_candle(
             opens[-1], highs[-1], lows[-1], closes[-1], opens[-2], closes[-2]
         )
     else:
-        candle = "none"
-    # ChartSchool: reversal candles matter more at S/R
+        raw_candle = "none"
+    # ChartSchool: reversal candles need a prior short-term trend (1–4 weeks)
+    # to separate Hammer vs Hanging Man and Inverted Hammer vs Shooting Star,
+    # and a meaningful bar range vs the last 10–20 sessions.
+    prior_dir = trend
+    if n >= 6:
+        st_win = min(14, n - 1)
+        st_sma = sum(closes[-1 - st_win : -1]) / st_win
+        if st_sma > 0:
+            if closes[-2] > st_sma * 1.005:
+                prior_dir = "up"
+            elif closes[-2] < st_sma * 0.995:
+                prior_dir = "down"
+            else:
+                prior_dir = trend
+    range_ok = True
+    if n >= 6:
+        rng_win = min(14, n - 1)
+        avg_rng = sum(highs[k] - lows[k] for k in range(n - 1 - rng_win, n - 1)) / rng_win
+        cur_rng = highs[-1] - lows[-1]
+        range_ok = bool(avg_rng <= 0 or cur_rng >= 0.8 * avg_rng)
+
+    candle = raw_candle
+    if raw_candle == "hammer":
+        if prior_dir == "down" or (prior_dir == "sideways" and near_support and not near_resistance):
+            candle = "hammer"
+        elif prior_dir == "up" or (prior_dir == "sideways" and near_resistance and not near_support):
+            candle = "hanging_man"
+        else:
+            candle = "none"
+    elif raw_candle == "shooting_star":
+        if prior_dir == "up" or (prior_dir == "sideways" and near_resistance and not near_support):
+            candle = "shooting_star"
+        elif prior_dir == "down" or (prior_dir == "sideways" and near_support and not near_resistance):
+            candle = "inverted_hammer"
+        else:
+            candle = "none"
+
     candle_quality = candle
-    if candle == "hammer" and not (near_support or fib_zone or trend == "down"):
+    if candle == "hammer" and (not range_ok or not (near_support or fib_zone)):
         candle_quality = "hammer_weak"
-    if candle == "shooting_star" and not (near_resistance or fib_zone or trend == "up"):
+    elif candle == "inverted_hammer" and (not range_ok or not (near_support or fib_zone)):
+        candle_quality = "inv_hammer_weak"
+    elif candle == "hanging_man" and (not range_ok or not (near_resistance or fib_zone)):
+        candle_quality = "hanging_man_weak"
+    elif candle == "shooting_star" and (not range_ok or not (near_resistance or fib_zone)):
         candle_quality = "shooting_star_weak"
+    elif candle == "engulfing_bull" and not (prior_dir == "down" and (near_support or fib_zone)):
+        candle_quality = "engulf_bull_weak"
+    elif candle == "engulfing_bear" and not (prior_dir == "up" and (near_resistance or fib_zone)):
+        candle_quality = "engulf_bear_weak"
 
     if break_res:
         setup = "breakout"
@@ -5779,13 +5879,17 @@ def _chart_enrich(
     elif gap == "down_exhaustion":
         edges.append("gap_exhaust_down")
     if candle == "hammer":
-        edges.append("hammer_sr" if (near_support or fib_zone) else "hammer_weak")
+        edges.append("hammer_sr" if candle_quality == "hammer" else "hammer_weak")
+    elif candle == "inverted_hammer":
+        edges.append("inv_hammer_sr" if candle_quality == "inverted_hammer" else "inv_hammer_weak")
     elif candle == "engulfing_bull":
-        edges.append("engulf_bull_sr" if (near_support or fib_zone) else "hammer_weak")
+        edges.append("engulf_bull_sr" if candle_quality == "engulfing_bull" else "engulf_bull_weak")
     elif candle == "shooting_star":
-        edges.append("star_sr" if (near_resistance or fib_zone) else "star_weak")
+        edges.append("star_sr" if candle_quality == "shooting_star" else "star_weak")
+    elif candle == "hanging_man":
+        edges.append("hanging_man_sr" if candle_quality == "hanging_man" else "hanging_man_weak")
     elif candle == "engulfing_bear":
-        edges.append("engulf_bear_sr" if (near_resistance or fib_zone) else "star_weak")
+        edges.append("engulf_bear_sr" if candle_quality == "engulfing_bear" else "engulf_bear_weak")
     if fib_zone and fib_context == "pullback":
         edges.append("fib_pullback_up" if trend == "up" else "fib_pullback")
     elif fib_zone and fib_context == "bounce":
@@ -5829,7 +5933,9 @@ def _chart_enrich(
         "cont_flag_bull",
         "cont_flag_bear",
         "hammer_sr",
+        "inv_hammer_sr",
         "star_sr",
+        "hanging_man_sr",
         "engulf_bull_sr",
         "engulf_bear_sr",
         "gap_breakaway_up",
@@ -6184,7 +6290,7 @@ def build_symbol_dossier(
         "label": symbol,
         "exchange": exchange,
     }
-    cache_key = ("dossier-v8", symbol, sc_id, tf_id, exchange, str(indicators or ""))
+    cache_key = ("dossier-v9", symbol, sc_id, tf_id, exchange, str(indicators or ""))
     now = time.time()
     if not fresh:
         with _cache_lock:
@@ -6283,8 +6389,8 @@ def _chart_dashboard(rows: list[dict]) -> dict:
     def gap_is(*kinds: str):
         return lambda r: (r.get("gap") or "none") in kinds
 
-    bull_candle = {"hammer", "engulfing_bull"}
-    bear_candle = {"shooting_star", "engulfing_bear"}
+    bull_candle = {"hammer", "inverted_hammer", "engulfing_bull"}
+    bear_candle = {"shooting_star", "hanging_man", "engulfing_bear"}
     scores = [r.get("score") for r in rows if r.get("score") is not None]
     confs = [r.get("confluence") for r in rows if r.get("confluence") is not None]
     return {
@@ -6822,7 +6928,7 @@ def build_chart_board(
     meta = _universe_meta(universe_id)
     universe_id = meta["id"]
     presets = _load_universe(universe_id)
-    cache_key = ("chart-board-v22", universe_id, tf_id)
+    cache_key = ("chart-board-v23", universe_id, tf_id)
     now = time.time()
     if not fresh:
         with _cache_lock:

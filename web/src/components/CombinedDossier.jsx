@@ -239,7 +239,7 @@ export default function CombinedDossier() {
             tone={stats.rvol != null && stats.rvol >= 1.5 ? 'pos' : ''}
           />
           <Metric label="CMF" value={stats.cmf != null ? stats.cmf.toFixed(2) : '—'} tone={scoreTone(stats.cmf)} />
-          <Metric label="MFI" value={stats.mfi != null ? stats.mfi.toFixed(0) : '—'} />
+          <Metric label="MFI" value={stats.mfi != null ? stats.mfi.toFixed(0) : '—'} tone={stats.mfi != null && stats.mfi >= 80 ? 'pos' : stats.mfi != null && stats.mfi <= 20 ? 'neg' : ''} />
           <Metric
             label="OBV"
             value={stats.obv_rising === true ? '↑' : stats.obv_rising === false ? '↓' : '—'}
@@ -298,7 +298,7 @@ export default function CombinedDossier() {
             <>
               <Metric label="Score" value={tech.score != null ? String(tech.score) : '—'} tone={scoreTone(tech.score)} />
               <Metric label="Bias" value={tech.bias || '—'} />
-              <Metric label="RSI" value={tech.rsi != null ? tech.rsi.toFixed(0) : '—'} tone={tech.rsi != null && tech.rsi >= 55 ? 'pos' : tech.rsi != null && tech.rsi <= 45 ? 'neg' : ''} />
+              <Metric label="RSI" value={tech.rsi != null ? tech.rsi.toFixed(0) : '—'} tone={tech.rsi != null && tech.rsi >= 70 ? 'pos' : tech.rsi != null && tech.rsi <= 30 ? 'neg' : tech.rsi != null && tech.rsi >= 55 ? 'pos' : tech.rsi != null && tech.rsi <= 45 ? 'neg' : ''} />
               <Metric label="MACD" value={tech.macd_hist != null ? tech.macd_hist.toFixed(2) : '—'} tone={scoreTone(tech.macd_hist)} />
               <Metric label="PPO" value={tech.ppo_hist != null ? tech.ppo_hist.toFixed(3) : '—'} tone={scoreTone(tech.ppo_hist)} />
               <Metric label="SMA20" value={tech.sma20 != null ? fmtNum(tech.sma20) : '—'} />
@@ -306,7 +306,17 @@ export default function CombinedDossier() {
               <Metric label="Aroon" value={tech.aroon_osc != null ? tech.aroon_osc.toFixed(0) : '—'} tone={tech.aroon_osc != null && tech.aroon_osc >= 50 ? 'pos' : tech.aroon_osc != null && tech.aroon_osc <= -50 ? 'neg' : ''} />
               <Metric label="ADX" value={tech.adx != null ? Number(tech.adx).toFixed(0) : '—'} tone={tech.adx != null && tech.adx >= 25 ? 'pos' : ''} />
               <Metric label="EMA20" value={tech.ema20 != null ? fmtNum(tech.ema20) : '—'} />
-              <Metric label="Stoch" value={tech.stoch_k != null ? tech.stoch_k.toFixed(0) : '—'} />
+              <Metric
+                label="Stoch"
+                value={
+                  tech.stoch_k != null
+                    ? tech.stoch_d != null
+                      ? `${tech.stoch_k.toFixed(0)}/${tech.stoch_d.toFixed(0)}`
+                      : tech.stoch_k.toFixed(0)
+                    : '—'
+                }
+                tone={tech.stoch_k != null && tech.stoch_k >= 80 ? 'pos' : tech.stoch_k != null && tech.stoch_k <= 20 ? 'neg' : ''}
+              />
             </>
           ) : null}
         </DeskPanel>

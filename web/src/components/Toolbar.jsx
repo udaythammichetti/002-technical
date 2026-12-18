@@ -160,7 +160,7 @@ export default function Toolbar() {
               if (e.target.open) setDraft(techIndicators)
             }}
           >
-            <summary title="Default: RSI · MACD · SMA 20/50 · EMA 20">
+            <summary title="Default: RSI · PPO · SMA 20/50 · EMA 20 · Stoch · ADX · Aroon · %B · ROC">
               Signals {techIndicators.length}/{TECH_INDICATORS.length}
             </summary>
             <div className="ind-filter-panel">
@@ -184,7 +184,7 @@ export default function Toolbar() {
                 <button
                   type="button"
                   onClick={() => setDraft([...TECH_CORE_IDS])}
-                  title="RSI · MACD · PPO · SMA · 50/200 · EMA · Stoch · ADX · Aroon · %B · ROC"
+                  title="RSI · MACD · PPO · SMA · 50/200 · EMA · Stoch · ADX · Aroon · %B · ROC (board ranks on PPO)"
                 >
                   Core
                 </button>
